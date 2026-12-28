@@ -6,7 +6,17 @@ Ein privates Netz für den Spieleabend. Einer startet das Spiel, die anderen spi
 
 ![Eine laufende Runde: Adresse zum Kopieren, zwei verbundene Gäste, Übertragungsraten, Laufzeit und Verlust](docs/main.png)
 
-> **In Arbeit.** Einladung, App und Statistik laufen auf Linux in einem nachgebauten Netz. Es fehlen noch fertige Downloads, Tests zwischen echten Rechnern und eine unabhängige Sicherheitsprüfung. Was geprüft ist, steht in [docs/STATUS.md](docs/STATUS.md).
+> **Frühe Version zum Ausprobieren.** Einladung, App und Statistik laufen auf Linux in einem nachgebauten Netz. Es fehlen noch Tests zwischen echten Rechnern und eine unabhängige Sicherheitsprüfung. Was geprüft ist, steht in [docs/STATUS.md](docs/STATUS.md).
+
+## Herunterladen
+
+| System | Datei | Starten |
+| --- | --- | --- |
+| Windows | [WyrmLink-Windows-x86_64.zip](https://github.com/patimweb-labs/wyrmlink/releases/latest/download/WyrmLink-Windows-x86_64.zip) | Ganz entpacken, `wyrmlink.exe` starten. Beim ersten Mal „Weitere Informationen“ und „Trotzdem ausführen“ wählen |
+| macOS | [Apple-Chip](https://github.com/patimweb-labs/wyrmlink/releases/latest/download/WyrmLink-macOS-Apple.zip) · [Intel](https://github.com/patimweb-labs/wyrmlink/releases/latest/download/WyrmLink-macOS-Intel.zip) | Entpacken und in „Programme“ legen. Beim ersten Mal unter Systemeinstellungen → Datenschutz & Sicherheit erlauben |
+| Linux | [WyrmLink-Linux-x86_64.tar.gz](https://github.com/patimweb-labs/wyrmlink/releases/latest/download/WyrmLink-Linux-x86_64.tar.gz) | Entpacken und `./einrichten.sh` ausführen. Gebaut auf Ubuntu 24.04 |
+
+Die Pakete sind noch nicht signiert, daher die Rückfragen. Die Prüfsummen stehen beim [Release](https://github.com/patimweb-labs/wyrmlink/releases/latest). Du brauchst außerdem einen [eigenen Server](#eigener-server).
 
 ## So läuft ein Spieleabend
 
@@ -63,7 +73,7 @@ tests/netz.sh
 
 ## Was noch kommt
 
-1. **Fertige Downloads** für Windows, macOS und Linux.
+1. **Signierte Pakete** ohne Rückfrage beim ersten Start.
 2. **Direkte Verbindung** ohne Umweg über das Relay, wo es geht.
 3. **Spieleabende auf echten Rechnern** mit bis zu acht Geräten.
 
