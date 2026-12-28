@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=WyrmLink
+GenericName=Private Network
+GenericName[de]=Privates Netz
+Comment=Private network for your gaming night
+Comment[de]=Privates Netz für den Spieleabend
+Exec=wyrmlink
+Icon=wyrmlink
+StartupWMClass=wyrmlink
+Categories=Network;
+Terminal=false

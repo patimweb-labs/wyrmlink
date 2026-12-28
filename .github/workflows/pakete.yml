@@ -1,0 +1,88 @@
+# Baut die fertigen Pakete. Nur ein Tag wie v0.1.0 veröffentlicht sie.
+# Getaggt wird in Gitea, der Spiegel bringt den Tag hierher.
+name: Pakete
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pruefen:
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - run: cargo audit
+      - if: startsWith(github.ref, 'refs/tags/v')
+        name: Tag und Version müssen übereinstimmen
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+  paket:
+    if: github.server_url == 'https://github.com'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, name: Linux }
+          - { os: macos-15, name: Apple }
+          - { os: macos-15-intel, name: Intel }
+          - { os: windows-2025, name: Windows }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Windows'
+        uses: ilammy/setup-nasm@v1
+      - run: rustup toolchain install 1.100.0 --profile minimal --component rustfmt,clippy
+      - run: cargo test --workspace --locked
+      - run: cargo build --release --locked -p wyrmlink -p wyrmlink-dienst
+      - if: runner.os == 'Linux'
+        run: |
+          d=WyrmLink-Linux-x86_64
+          mkdir -p dist "$d"
+          cp target/release/wyrmlink target/release/wyrmlink-dienst crates/desktop/assets/icon.png packaging/wyrmlink.desktop LICENSE "$d/"
+          cp packaging/linux.sh "$d/einrichten.sh"
+          tar czf "dist/$d.tar.gz" "$d"
+      - if: runner.os == 'macOS'
+        run: bash packaging/macos.sh ${{ matrix.name }}
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          mkdir dist
+          $d = "WyrmLink-Windows-x86_64"
+          mkdir $d
+          Copy-Item target/release/wyrmlink.exe, target/release/wyrmlink-dienst.exe, LICENSE $d/
+          Invoke-WebRequest https://www.wintun.net/builds/wintun-0.14.1.zip -OutFile wintun.zip
+          if ((Get-FileHash wintun.zip).Hash -ne '07C256185D6EE3652E09FA55C0B673E2624B565E02C4B9091C79CA7D2F24EF51') { throw 'Wintun verändert' }
+          Expand-Archive wintun.zip wintun
+          Copy-Item wintun/wintun/bin/amd64/wintun.dll $d/
+          Copy-Item wintun/wintun/LICENSE.txt $d/wintun-LICENSE.txt
+          Compress-Archive $d "dist/$d.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WyrmLink-${{ matrix.name }}
+          path: dist/
+          if-no-files-found: error
+  release:
+    # Erst wenn alle vier Pakete gebaut und geprüft sind.
+    if: github.server_url == 'https://github.com' && startsWith(github.ref, 'refs/tags/v')
+    needs: [pruefen, paket]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: |
+          cd dist
+          sha256sum WyrmLink-Windows-x86_64.zip WyrmLink-macOS-Apple.zip WyrmLink-macOS-Intel.zip WyrmLink-Linux-x86_64.tar.gz > SHA256SUMS
+          extra=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then extra+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "${extra[@]}" * --verify-tag --generate-notes --title "WyrmLink ${GITHUB_REF_NAME#v}"
