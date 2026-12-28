@@ -1,13 +1,13 @@
 # Stand
 
-Stand 28.12.2026, Version 0.1.0. Nichts davon ist veröffentlicht oder unabhängig geprüft.
+Stand 28.12.2026, Version 0.1.0. Es gibt kein Release, und nichts davon ist unabhängig geprüft.
 
 ## L0 · Risiken zuerst: auf Linux erledigt, Windows und macOS offen
 
 | Punkt | Ergebnis |
 | --- | --- |
 | Rust-Workspace | `core`, `tunnel`, `platform`, `relay` und `node` (Testclient ohne Fenster). `desktop` und `coordinator` entstehen mit L2. |
-| CI | `.github/workflows/pruefen.yml` für Windows, macOS und Linux. Noch nie gelaufen, weil es noch kein entferntes Repository gibt. |
+| CI | `.github/workflows/pruefen.yml` für Windows, macOS und Linux. Läuft auf GitHub, sobald der Spiegel aus Gitea eingerichtet ist. |
 | Adapter anlegen und entfernen | Linux: bestanden, auch nach `kill -9`. Windows und macOS: `platform` übersetzt ohne Warnung, Verhalten ungeprüft. |
 | Abbruch nach halber Einrichtung | Linux: Adapter angelegt, zweite Route scheitert, danach ist alles wie vorher. |
 | Unprivilegierter Server | Abbild gebaut, läuft als Benutzer 10001, nur lesbar und ohne Rechte. `compose.yaml` selbst ist hier nicht gestartet worden, weil Docker Compose fehlt. |

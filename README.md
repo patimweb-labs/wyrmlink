@@ -1,5 +1,7 @@
 # WyrmLink · Ein privates Netz für den Spieleabend
 
+> **In Arbeit, noch nicht benutzbar.** Es gibt noch keine App und keine Version zum Herunterladen, und die Sicherheit ist nicht unabhängig geprüft. Dieser Text beschreibt das Ziel, den wirklichen Stand zeigt [docs/STATUS.md](docs/STATUS.md).
+
 **Planungsstand für Claude · kein ausführbares Produkt.** Ein Freund startet ein Spiel, die anderen folgen einem Link und kopieren die Spieladresse. Der Serverbetreiber stellt nur Vermittlung und bei Bedarf Weiterleitung bereit. Das Spiel läuft beim Gastgeber. Wyrmchime und Wyrmveil bleiben optional.
 
 ## Beispiel für die erste spielbare Version
