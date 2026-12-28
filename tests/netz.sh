@@ -52,11 +52,15 @@ J
 round host 192.0.2.5:8443 $t0 "$hk" 0 10.77.0.1 1 "$gp" 10.77.0.2
 round gast 192.0.2.9:8443 $t1 "$gk" 1 10.77.0.2 0 "$hp" 10.77.0.1
 round fremd 192.0.2.9:8443 $t1 "$fk" 1 10.77.0.2 0 "$hp" 10.77.0.1
-# New IPv6 addresses are checked for a moment first. A comparison needs them done.
+# New IPv6 addresses are checked for a moment first, and their routes come after
+# that. A comparison needs both done.
 settled() {
+    local up
     for _ in {1..50}; do
+        up=$(ip -n "$1" -br link show up | grep -vc ^lo)
         [[ -z $(ip -n "$1" -6 addr show tentative) &&
-            $(ip -n "$1" -6 addr | grep -c 'inet6 fe80') == $(ip -n "$1" -br link show up | grep -vc ^lo) ]] && return
+            $(ip -n "$1" -6 addr | grep -c 'inet6 fe80') == "$up" &&
+            $(ip -n "$1" -6 route show table local | grep -c '^local fe80') == "$up" ]] && return
         sleep .1
     done
     bad "Netz $1 kommt nicht zur Ruhe"
