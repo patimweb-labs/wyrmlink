@@ -1,0 +1,27 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+anyhow = "1"
+boringtun = { version = "0.7.1", default-features = false }
+etherparse = "0.21"
+quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs", "log"] }
+getrandom = "0.3"
+hex = "0.4"
+rcgen = { version = "0.13", default-features = false, features = ["aws_lc_rs", "pem"] }
+route_manager = { version = "0.2.19", features = ["async"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync", "time", "signal", "io-util", "fs"] }
+tun-rs = { version = "2", features = ["async"] }
+wyrmlink-core = { path = "crates/core" }
+wyrmlink-platform = { path = "crates/platform" }
+wyrmlink-tunnel = { path = "crates/tunnel" }

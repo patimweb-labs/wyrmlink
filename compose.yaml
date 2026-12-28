@@ -1,0 +1,26 @@
+# Einstellungen stehen in .env (Vorlage: .env.example).
+services:
+  relay:
+    build:
+      context: .
+      args:
+        JOBS: "${WYRMLINK_BAU_JOBS:-2}"
+    image: wyrmlink-relay:local
+    init: true
+    restart: unless-stopped
+    ports:
+      - "${WYRMLINK_PORT:-8443}:8443/udp"
+    volumes:
+      # zertifikat.pem, zertifikat.key und berechtigungen.json,
+      # lesbar für den Benutzer 10001.
+      - "${WYRMLINK_DATEN:-./daten}:/daten:ro"
+    mem_limit: "${WYRMLINK_RAM:-256m}"
+    pids_limit: 64
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
