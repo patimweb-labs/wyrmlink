@@ -1,23 +1,48 @@
-# WyrmLink · Ein privates Netz für den Spieleabend
+<img src="docs/symbol.png" alt="" width="88" align="right">
 
-> **In Arbeit, noch nicht benutzbar.** Es gibt noch keine App und keine Version zum Herunterladen, und die Sicherheit ist nicht unabhängig geprüft. Dieser Text beschreibt das Ziel, den wirklichen Stand zeigt [docs/STATUS.md](docs/STATUS.md).
+# WyrmLink
 
-**Planungsstand für Claude · kein ausführbares Produkt.** Ein Freund startet ein Spiel, die anderen folgen einem Link und kopieren die Spieladresse. Der Serverbetreiber stellt nur Vermittlung und bei Bedarf Weiterleitung bereit. Das Spiel läuft beim Gastgeber. Wyrmchime und Wyrmveil bleiben optional.
+Ein privates Netz für den Spieleabend. Einer startet das Spiel, die anderen spielen mit, als säßen alle im selben WLAN. Am Router muss niemand etwas öffnen, und Mitspieler erreichen nur das Spiel, nicht das Heimnetz. Das Relay betreibst du selbst. Gebaut in Rust für Windows, macOS und Linux.
 
-## Beispiel für die erste spielbare Version
+![Gäste erreichen über das Relay nur den freigegebenen Port beim Gastgeber](docs/netz.svg)
 
-**Gastgeber** klickt auf „Runde erstellen“, wählt „Minecraft Java · TCP 25565“ als anpassbares Beispiel, nennt die Runde Drachenhort und setzt das Ende auf 23 Uhr. Eine Prüfung zeigt, ob der Spielserver auf der virtuellen Adresse erreichbar ist. Er erzeugt je Freund einen eigenen Link. Auf dem Router zu Hause muss er nichts einstellen.
+> **In Arbeit, noch nicht zum Spielen gedacht.** Der Tunnel läuft in einem nachgebauten Netz auf Linux. Einladungen, die App mit Fenster, fertige Downloads und eine unabhängige Sicherheitsprüfung fehlen noch. Was geprüft ist, steht in [docs/STATUS.md](docs/STATUS.md).
 
-**Gast** öffnet den Link. Vor dem Beitritt sieht er Serverdomain, Gastgeber, Spiel, freigegebenen Port, Dauer und den Hinweis, dass eine Direktverbindung die öffentliche IP zeigen kann. „Beitreten“ sendet eine Anfrage. Nach Bestätigung durch den Gastgeber erscheint „Spieladresse kopieren“. Keine manuelle Schlüsselverwaltung. Ohne installierte App kann der Gast den Link nach Installation einfügen. Die Einrichtung des Netzwerkadapters kann einmalig Betriebssystemrechte erfordern.
+## Was schon geht
 
-**Im Spiel** zeigt die kompakte Ansicht Mitspieler, Direkt oder Relay, gemessene RTT, Paketverlust und Restzeit. Bei Problemen trennt „Verbindung prüfen“ die Fälle Tunnel offline, Spielserver nicht gestartet, falsche Bindung und Firewall soweit messbar. Unklare Ursachen klar als unbekannt kennzeichnen. „Entfernen“ beendet den Zugang eines Gasts. „Runde schließen“ beendet alle Verbindungen.
+- **Verschlüsselt mit WireGuard:** Das Relay leitet nur weiter und kann nicht mitlesen. Ein Mitschnitt dort enthielt den Testtext nicht.
+- **Nur das Spiel ist erreichbar:** Der Gastgeber gibt einzelne Ports frei. Andere Dienste, das Heimnetz und die anderen Gäste bleiben gesperrt, auch für eine veränderte App.
+- **Spurlos beendet:** Nach dem Trennen und selbst nach einem Absturz sind Routen, Adapter und DNS wie vorher.
+- **Verträgt sich mit anderen VPNs:** Ein Konflikt der Adressen wird erkannt, bevor sich etwas ändert.
 
-**Grenze des ersten Releases** sind Spiele mit direkter IPv4-Verbindung zum Host. Kein gemeinsames Heimnetz, kein Internet über Freunde, keine automatische LAN-Suche. Für Spiele mit zwingender Broadcast-Suche später nur gezielte, je Spiel geprüfte Erkennung anbieten. Spiele mit Anti-Cheat einzeln auf Kompatibilität testen. Keine Umgehung von Schutzfunktionen.
+| Gemessen im nachgebauten Netz | Ergebnis |
+| --- | --- |
+| UDP wie in einem Spiel, 60 Pakete je Sekunde | 300 von 300 kamen zurück |
+| Zusätzlicher Weg über das Relay | 0,8 ms im Mittel (Median) |
+| TCP | 3 MB unverändert |
 
-## Gestaltung und Bedienung
+Alles lief auf einem Rechner. Zwischen echten Anschlüssen kommt die Laufzeit der Leitung dazu.
 
-Native App für Windows, macOS und Linux mit denselben Grundelementen wie Wyrmchime. Eigene Bildmarke aus zwei ineinandergreifenden Drachenringen, Petrol und Mint auf Graphit. Im leeren Zustand genau zwei Hauptaktionen „Runde erstellen“ und „Einladung öffnen“. In der Runde steht die Spieladresse oben, daneben Kopieren. Darunter Spiel, Freigabe und Teilnehmer. Details wie MTU hinter „Diagnose“. Symbole und Text zusätzlich zur Farbe, heller Modus, Tastatursteuerung, deutsche und englische Texte, 200 % Skalierung. Beim Schließen klar zwischen „Im Hintergrund verbunden bleiben“ und „Trennen“ wählen lassen. Kein automatischer Beitritt beim Systemstart.
+## Was noch kommt
 
-## Übergabe
+1. **Einladungen:** Der Gastgeber erstellt eine Runde und verschickt pro Freund einen Link. Beitreten geht erst, wenn er zustimmt.
+2. **App:** mit denselben zwölf Sprachen, vier Designs, Tray und Autostart wie [Wyrmchime](https://github.com/patimweb-labs/wyrmchime).
+3. **Direkte Verbindung** ohne Umweg über das Relay, wo es geht.
+4. **Fertige Downloads** für Windows, macOS und Linux.
 
-[Implementierungsauftrag und Abnahme](CLAUDE.md) · [Technik und Sicherheitsgrenzen](ARCHITEKTUR.md)
+## Ausprobieren
+
+Rust 1.100 (wird über `rust-toolchain.toml` gewählt) und Linux. Das Skript baut Gastgeber, Gast und Relay als getrennte Netze nach. Es braucht kein Root und lässt das Netz des Rechners unberührt.
+
+```bash
+cargo test --workspace --locked
+tests/netz.sh
+```
+
+Das Relay gehört noch nicht ins Internet, denn seine Berechtigungen sind bisher feste Testwerte ohne Ablauf.
+
+## Mehr
+
+[Stand und Prüfungen](docs/STATUS.md) · [Ziel](docs/PLAN.md) · [Technik und Sicherheitsgrenzen](ARCHITEKTUR.md)
+
+Entwickelt auf Gitea, hier gespiegelt. Lizenz: GPL-3.0-only.

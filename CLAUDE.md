@@ -1,6 +1,6 @@
 # Arbeitsauftrag · WyrmLink
 
-Lies README.md und ARCHITEKTUR.md. Arbeite nur in diesem Projekt. Beginne mit L0 und L1. Ziel des ersten Durchlaufs ist ein echter, isoliert getesteter Spielverkehr zwischen zwei Rechnern. Vor jedem nächsten Schritt Ergebnisse, reproduzierbare Befehle und offene Plattformfragen in docs/STATUS.md festhalten. Keine produktiven Routen auf dem Entwicklungsrechner ändern.
+Lies docs/PLAN.md und ARCHITEKTUR.md. Arbeite nur in diesem Projekt. Beginne mit L0 und L1. Ziel des ersten Durchlaufs ist ein echter, isoliert getesteter Spielverkehr zwischen zwei Rechnern. Vor jedem nächsten Schritt Ergebnisse, reproduzierbare Befehle und offene Plattformfragen in docs/STATUS.md festhalten. Keine produktiven Routen auf dem Entwicklungsrechner ändern.
 
 ## Reihenfolge und Abnahme
 
