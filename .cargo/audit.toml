@@ -1,0 +1,6 @@
+[advisories]
+# Betrifft nur den AVX-512-Weg von curve25519-dalek. Den gibt es in 4.x nur mit
+# einem Nightly-Compiler, wir bauen mit dem festgelegten stabilen. Die
+# Rechnung von x25519 ist laut Meldung ohnehin nicht betroffen. BoringTun 0.7.1
+# verlangt noch 4.x. Entfernen, sobald es 5.1 zulässt.
+ignore = ["RUSTSEC-2026-0620"]

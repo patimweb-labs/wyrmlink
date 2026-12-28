@@ -42,7 +42,13 @@ impl Adapter {
         if let Some((a, net)) = conflict(&routes.list().await?, &wanted) {
             bail!("{a} gehört auf diesem Rechner schon zum Netz {net}")
         }
-        let builder = DeviceBuilder::new().ipv4(me, 32, None).mtu(mtu);
+        let builder = DeviceBuilder::new().ipv4(me, 32, None);
+        // Only for IPv4: Windows refuses anything below 1280 for IPv6, which the
+        // tunnel does not carry anyway.
+        #[cfg(windows)]
+        let builder = builder.mtu_v4(mtu);
+        #[cfg(not(windows))]
+        let builder = builder.mtu(mtu);
         // macOS numbers its adapters by itself.
         let builder = if cfg!(target_os = "macos") {
             builder
