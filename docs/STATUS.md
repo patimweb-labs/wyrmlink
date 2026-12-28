@@ -96,5 +96,5 @@ podman build -t wyrmlink-server:local .
 ### Prüfung auf GitHub, Lauf 52371266923
 
 - Linux samt Compose bestanden.
-- Windows: Build bestanden, drei der sieben Runden-Tests nicht. Der Server legte gleich nach der letzten Nachricht auf, Windows verwarf sie dann. Der Server wartet jetzt bis zu zwei Sekunden, bis die Gegenseite auflegt, und gibt den Platz schon vorher frei. Lokal dreimal bestanden, der neue Lauf unter Windows steht aus.
-- macOS wurde nach dem Fehlschlag abgebrochen.
+- Windows: Build bestanden, drei der sieben Runden-Tests nicht. Der Server legte gleich nach der letzten Nachricht auf, Windows verwarf sie dann. Der Server wartet jetzt bis zu zwei Sekunden, bis die Gegenseite auflegt, und gibt den Platz schon vorher frei. Lokal dreimal bestanden, danach auch unter Windows samt Test des Helfers (Lauf 52374431566).
+- macOS lief nicht, GitHub hatte keinen freien Rechner.
