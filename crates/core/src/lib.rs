@@ -1,4 +1,7 @@
 //! What the app and the server agree on: slots, ports, tickets, limits.
+mod invite;
+pub mod round;
+pub use invite::{Invitation, server};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -22,6 +25,7 @@ pub enum Protocol {
 }
 /// A port of the host that guests may reach.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Opening {
     pub protocol: Protocol,
     pub port: u16,
@@ -30,6 +34,15 @@ pub struct Opening {
 pub fn may_talk(from: u8, to: u8) -> bool {
     from != to && from < SEATS && to < SEATS && (from == HOST || to == HOST)
 }
+/// These addresses already lead somewhere else on this computer. Others may work.
+#[derive(Debug)]
+pub struct Taken(pub String);
+impl fmt::Display for Taken {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+impl std::error::Error for Taken {}
 /// 32 secret bytes. They never show up in logs.
 #[derive(Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]

@@ -10,7 +10,7 @@ use tokio::sync::mpsc::{Receiver, Sender, channel};
 use tokio::time::timeout;
 use wyrmlink_core::{HOST, Opening, Protocol, Secret};
 use wyrmlink_relay::{Running, Ticket, start};
-use wyrmlink_tunnel::engine::{Device, Engine, Numbers, Peer, Side};
+use wyrmlink_tunnel::engine::{Device, Engine, Numbers, Order, Peer, Side};
 use wyrmlink_tunnel::filter::Refusal;
 use wyrmlink_tunnel::link::{Link, roots};
 
@@ -35,6 +35,7 @@ impl Device for Pipe {
     }
 }
 struct Machine {
+    orders: Sender<Order>,
     write: Sender<Vec<u8>>,
     read: Receiver<Vec<u8>>,
     numbers: Arc<Mutex<Numbers>>,
@@ -102,6 +103,7 @@ impl Table {
             seat,
             key: PublicKey::from(key),
             address: address(seat),
+            shared: Some([7; 32]),
         });
         let open = vec![Opening {
             protocol: Protocol::Udp,
@@ -110,8 +112,10 @@ impl Table {
         let me = address(seat);
         let mut e = Engine::new(pipe, link, key.clone(), me, peers.collect(), open).unwrap();
         let numbers = e.numbers();
-        tokio::spawn(async move { e.run().await });
+        let (orders, mut rest) = channel(8);
+        tokio::spawn(async move { e.run(&mut rest).await });
         Machine {
+            orders,
             write,
             read,
             numbers,
@@ -164,7 +168,7 @@ async fn the_host_checks_for_itself() {
     let (hk, gk) = (key(), key());
     let mut host = table.sit(1, HOST, &hk, &[(1, &gk)]).await;
     let link = table.link(&ticket(1, 1)).await.unwrap();
-    let mut tunnel = Tunn::new(gk, PublicKey::from(&hk), None, None, 1, None);
+    let mut tunnel = Tunn::new(gk, PublicKey::from(&hk), Some([7; 32]), None, 1, None);
     let mut out = vec![0; 4096];
     let send = |r: TunnResult| match r {
         TunnResult::WriteToNetwork(m) => assert!(link.send(HOST, m).unwrap()),
@@ -219,4 +223,73 @@ async fn wrong_keys_tickets_and_rooms_lead_nowhere() {
     let other = roots(Table::new().pem.as_bytes()).unwrap();
     let r = Link::connect(table.relay.address, "relay.test", other, &ticket(1, 2)).await;
     assert!(r.is_err());
+}
+/// The server could exchange keys. Without the link it still hears nothing.
+#[tokio::test]
+async fn without_the_invitation_keys_are_not_enough() {
+    let table = Table::new();
+    let (hk, gk) = (key(), key());
+    let mut host = table.sit(1, HOST, &hk, &[(1, &gk)]).await;
+    let link = table.link(&ticket(1, 1)).await.unwrap();
+    let mut out = vec![0; 4096];
+    for shared in [None, Some([8; 32])] {
+        let mut t = Tunn::new(gk.clone(), PublicKey::from(&hk), shared, None, 1, None);
+        let hello = udp(1, 0, 5000, GAME, b"hello");
+        let TunnResult::WriteToNetwork(m) = t.encapsulate(&hello, &mut out) else {
+            panic!()
+        };
+        link.send(HOST, m).unwrap();
+        let m = link.connection.read_datagram().await.unwrap();
+        let answer = t.decapsulate(None, &m[1..], &mut out);
+        assert!(matches!(answer, TunnResult::Err(_)));
+    }
+    assert_eq!(host.gets().await, None);
+}
+#[tokio::test]
+async fn somebody_removed_is_gone_at_once() {
+    let table = Table::new();
+    let (hk, gk) = (key(), key());
+    let mut host = table.sit(1, HOST, &hk, &[(1, &gk)]).await;
+    let guest = table.sit(1, 1, &gk, &[(HOST, &hk)]).await;
+    let hello = udp(1, 0, 5000, GAME, b"hello");
+    guest.put(hello.clone()).await;
+    assert_eq!(host.gets().await, Some(hello.clone()));
+    host.orders.send(Order::Remove(1)).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    guest.put(hello.clone()).await;
+    assert_eq!(host.gets().await, None);
+    // The relay forgets the seat as well, and the old ticket is worth nothing.
+    table.relay.revoke(1, 1);
+    assert!(table.link(&ticket(1, 1)).await.is_err());
+}
+#[tokio::test]
+async fn the_way_is_measured_without_disturbing_the_game() {
+    let table = Table::new();
+    let (hk, gk) = (key(), key());
+    let mut host = table.sit(1, HOST, &hk, &[(1, &gk)]).await;
+    let guest = table.sit(1, 1, &gk, &[(HOST, &hk)]).await;
+    let hello = udp(1, 0, 5000, GAME, &[7; 500]);
+    guest.put(hello.clone()).await;
+    assert_eq!(host.gets().await, Some(hello.clone()));
+    tokio::time::sleep(Duration::from_millis(2600)).await;
+    // The probes themselves never reach the adapter and are no traffic.
+    assert_eq!(host.gets().await, None);
+    let bytes = hello.len() as u64;
+    let h = host.numbers.lock().unwrap().clone();
+    let g = guest.numbers.lock().unwrap().clone();
+    assert_eq!(
+        (h.received_bytes, h.seats[&1].received_bytes),
+        (bytes, bytes)
+    );
+    assert_eq!((g.sent_bytes, g.seats[&HOST].sent_bytes), (bytes, bytes));
+    for m in [h.seats[&1], g.seats[&HOST]] {
+        assert!(
+            m.quality
+                .rtt
+                .is_some_and(|r| r < Duration::from_millis(200)),
+            "{m:?}"
+        );
+        assert!(m.quality.loss == 0. && m.handshake.is_some());
+    }
+    assert!(h.refused.is_empty() && h.connected == [1] && g.connected == [HOST]);
 }

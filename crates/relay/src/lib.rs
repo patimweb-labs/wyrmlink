@@ -27,14 +27,37 @@ pub struct Ticket {
 }
 type Seats = Mutex<HashMap<(u64, u8), Connection>>;
 struct Relay {
-    tickets: HashMap<Secret, (u64, u8)>,
+    tickets: Mutex<HashMap<Secret, (u64, u8)>>,
     seats: Seats,
 }
 pub struct Running {
     endpoint: Endpoint,
+    relay: Arc<Relay>,
     pub address: SocketAddr,
 }
 impl Running {
+    /// Lets one more device in.
+    pub fn grant(&self, t: Ticket) -> Result<()> {
+        ensure!(t.seat < SEATS, "Platz {} gibt es nicht", t.seat);
+        let mut known = self.relay.tickets.lock().unwrap();
+        let taken = known.values().any(|v| *v == (t.room, t.seat));
+        ensure!(!taken, "Platz {} doppelt vergeben", t.seat);
+        ensure!(!known.contains_key(&t.ticket), "Berechtigung doppelt");
+        known.insert(t.ticket, (t.room, t.seat));
+        Ok(())
+    }
+    /// Takes the permission back and ends the connection at once.
+    pub fn revoke(&self, room: u64, seat: u8) {
+        let place = (room, seat);
+        self.relay
+            .tickets
+            .lock()
+            .unwrap()
+            .retain(|_, v| *v != place);
+        if let Some(c) = self.relay.seats.lock().unwrap().remove(&place) {
+            c.close(REFUSED, b"")
+        }
+    }
     pub fn close(&self) {
         self.endpoint.close(VarInt::from_u32(0), b"");
     }
@@ -66,23 +89,21 @@ pub fn start(
         .datagram_send_buffer_size(256 << 10);
     let mut config = ServerConfig::with_crypto(Arc::new(QuicServerConfig::try_from(tls)?));
     config.transport_config(Arc::new(transport));
-    let mut known = HashMap::new();
-    for t in tickets {
-        ensure!(t.seat < SEATS, "Platz {} gibt es nicht", t.seat);
-        let taken = known.values().any(|v| *v == (t.room, t.seat));
-        ensure!(!taken, "Platz {} doppelt vergeben", t.seat);
-        ensure!(
-            known.insert(t.ticket, (t.room, t.seat)).is_none(),
-            "Berechtigung doppelt"
-        );
-    }
     let relay = Arc::new(Relay {
-        tickets: known,
+        tickets: Default::default(),
         seats: Default::default(),
     });
     let endpoint = Endpoint::server(config, listen).context("Port belegt?")?;
     let address = endpoint.local_addr()?;
-    let door = endpoint.clone();
+    let running = Running {
+        endpoint: endpoint.clone(),
+        relay: relay.clone(),
+        address,
+    };
+    for t in tickets {
+        running.grant(t)?
+    }
+    let door = endpoint;
     tokio::spawn(async move {
         while let Some(incoming) = door.accept().await {
             if door.open_connections() >= MOST_CONNECTIONS {
@@ -101,16 +122,17 @@ pub fn start(
             });
         }
     });
-    Ok(Running { endpoint, address })
+    Ok(running)
 }
 async fn enter(relay: &Relay, c: &Connection) -> Result<(u64, u8)> {
     let (mut send, mut receive) = c.accept_bi().await?;
     let mut ticket = [0; 32];
     receive.read_exact(&mut ticket).await?;
-    let place = relay.tickets.get(&Secret(ticket)).context("ticket")?;
+    let place = relay.tickets.lock().unwrap().get(&Secret(ticket)).copied();
+    let place = place.context("ticket")?;
     send.write_all(&[place.1]).await?;
     send.finish()?;
-    Ok(*place)
+    Ok(place)
 }
 async fn serve(relay: &Relay, c: Connection) -> Result<()> {
     let place = tokio::time::timeout(Duration::from_secs(5), enter(relay, &c)).await;
@@ -118,7 +140,15 @@ async fn serve(relay: &Relay, c: Connection) -> Result<()> {
         c.close(REFUSED, b"");
         return Ok(());
     };
-    let old = relay.seats.lock().unwrap().insert((room, seat), c.clone());
+    let old = {
+        // Taken back in this very moment? Both locks, in the order of `revoke`.
+        let tickets = relay.tickets.lock().unwrap();
+        if !tickets.values().any(|v| *v == (room, seat)) {
+            c.close(REFUSED, b"");
+            return Ok(());
+        }
+        relay.seats.lock().unwrap().insert((room, seat), c.clone())
+    };
     if let Some(old) = old {
         old.close(REPLACED, b"")
     }

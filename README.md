@@ -4,42 +4,68 @@
 
 Ein privates Netz für den Spieleabend. Einer startet das Spiel, die anderen spielen mit, als säßen alle im selben WLAN. Am Router muss niemand etwas öffnen, und Mitspieler erreichen nur das Spiel, nicht das Heimnetz. Das Relay betreibst du selbst. Gebaut in Rust für Windows, macOS und Linux.
 
+![Eine laufende Runde: Adresse zum Kopieren, zwei verbundene Gäste, Übertragungsraten, Laufzeit und Verlust](docs/main.png)
+
+> **In Arbeit.** Einladung, App und Statistik laufen auf Linux in einem nachgebauten Netz. Es fehlen noch fertige Downloads, Tests zwischen echten Rechnern und eine unabhängige Sicherheitsprüfung. Was geprüft ist, steht in [docs/STATUS.md](docs/STATUS.md).
+
+## So läuft ein Spieleabend
+
+1. **Runde erstellen:** Spiel wählen, starten, Link kopieren. Jeder Link gilt für einen Freund und eine Stunde.
+2. **Einladung öffnen:** Dein Freund fügt den Link in WyrmLink ein und sieht vorher, wer einlädt und welche Ports er erreicht.
+3. **Hereinlassen:** Du bestätigst jeden Gast. Erst dann entsteht eine Verbindung.
+4. **Spielen:** Alle geben die angezeigte Adresse im Spiel ein. Nach der gewählten Zeit endet die Runde von selbst.
+
+| Start | Einladung |
+| --- | --- |
+| ![Zwei Schaltflächen: Runde erstellen und Einladung öffnen](docs/start.png) | ![Jörg lädt zu Valheim ein, mit Server und freigegebenen Ports](docs/einladung.png) |
+
+## Sicher
+
 ![Gäste erreichen über das Relay nur den freigegebenen Port beim Gastgeber](docs/netz.svg)
 
-> **In Arbeit, noch nicht zum Spielen gedacht.** Der Tunnel läuft in einem nachgebauten Netz auf Linux. Einladungen, die App mit Fenster, fertige Downloads und eine unabhängige Sicherheitsprüfung fehlen noch. Was geprüft ist, steht in [docs/STATUS.md](docs/STATUS.md).
+- **Ende zu Ende verschlüsselt mit WireGuard.** Der Server leitet nur weiter. Er kann auch keine Schlüssel unbemerkt vertauschen, denn ein Teil steckt im Einladungslink, und den bekommt er nie zu sehen.
+- **Nur das Spiel ist erreichbar.** Andere Dienste, dein Heimnetz und die anderen Gäste bleiben gesperrt, auch für eine veränderte App.
+- **Kein Dienst im Hintergrund.** Ein kleines Hilfsprogramm legt den Netzwerkadapter an, nachdem dein System dich gefragt hat, und verschwindet mit der Runde.
+- **Spurlos beendet.** Nach dem Trennen und selbst nach einem Absturz sind Routen, Adapter und DNS wie vorher.
 
-## Was schon geht
+Der Betreiber des Servers sieht, wer wann mit welcher Internetadresse verbunden ist und wie viel übertragen wird. Runden liegen nur im Arbeitsspeicher.
 
-- **Verschlüsselt mit WireGuard:** Das Relay leitet nur weiter und kann nicht mitlesen. Ein Mitschnitt dort enthielt den Testtext nicht.
-- **Nur das Spiel ist erreichbar:** Der Gastgeber gibt einzelne Ports frei. Andere Dienste, das Heimnetz und die anderen Gäste bleiben gesperrt, auch für eine veränderte App.
-- **Spurlos beendet:** Nach dem Trennen und selbst nach einem Absturz sind Routen, Adapter und DNS wie vorher.
-- **Verträgt sich mit anderen VPNs:** Ein Konflikt der Adressen wird erkannt, bevor sich etwas ändert.
+## Alles im Blick
 
-| Gemessen im nachgebauten Netz | Ergebnis |
-| --- | --- |
-| UDP wie in einem Spiel, 60 Pakete je Sekunde | 300 von 300 kamen zurück |
-| Zusätzlicher Weg über das Relay | 0,8 ms im Mittel (Median) |
-| TCP | 3 MB unverändert |
+Übertragungsraten mit Spitzenwerten, Laufzeit, Schwankung und Paketverlust je Mitspieler, dazu Verlauf, übertragene Menge und eine Zusammenfassung am Ende. Gemessen wird im verschlüsselten Tunnel, also der ganze Weg bis zum anderen Rechner. Abgewiesene Pakete erscheinen mit Grund. Der kopierbare Bericht enthält keine Namen, Adressen oder Links.
 
-Alles lief auf einem Rechner. Zwischen echten Anschlüssen kommt die Laufzeit der Leitung dazu.
+Zwölf Sprachen, vier Designs, Tray und Autostart wie bei [Wyrmchime](https://github.com/patimweb-labs/wyrmchime):
 
-## Was noch kommt
+![Dieselbe Runde in den Designs Königreich und Ödland](docs/designs.png)
 
-1. **Einladungen:** Der Gastgeber erstellt eine Runde und verschickt pro Freund einen Link. Beitreten geht erst, wenn er zustimmt.
-2. **App:** mit denselben zwölf Sprachen, vier Designs, Tray und Autostart wie [Wyrmchime](https://github.com/patimweb-labs/wyrmchime).
-3. **Direkte Verbindung** ohne Umweg über das Relay, wo es geht.
-4. **Fertige Downloads** für Windows, macOS und Linux.
+## Eigener Server
 
-## Ausprobieren
-
-Rust 1.100 (wird über `rust-toolchain.toml` gewählt) und Linux. Das Skript baut Gastgeber, Gast und Relay als getrennte Netze nach. Es braucht kein Root und lässt das Netz des Rechners unberührt.
+Ein Container, ein UDP-Port am Router. Davor gehört ein Proxy mit HTTPS, etwa nginx, der WebSockets an Port 8096 weitergibt.
 
 ```bash
+cp .env.example .env   # Kennwort eintragen
+docker compose up -d --build
+```
+
+Mit dem Kennwort eröffnen Gastgeber Runden, Gäste brauchen nur ihren Link. Bis zur unabhängigen Prüfung bitte nur für Leute, denen du vertraust.
+
+## Selbst bauen
+
+Rust 1.100 (wird über `rust-toolchain.toml` gewählt). Das Netzskript braucht Linux, aber kein Root, und lässt das Netz des Rechners unberührt.
+
+```bash
+cargo build --release -p wyrmlink -p wyrmlink-dienst
 cargo test --workspace --locked
 tests/netz.sh
 ```
 
-Das Relay gehört noch nicht ins Internet, denn seine Berechtigungen sind bisher feste Testwerte ohne Ablauf.
+`wyrmlink-dienst` muss neben `wyrmlink` liegen, unter Windows zusätzlich `wintun.dll` von [wintun.net](https://www.wintun.net).
+
+## Was noch kommt
+
+1. **Fertige Downloads** für Windows, macOS und Linux.
+2. **Direkte Verbindung** ohne Umweg über das Relay, wo es geht.
+3. **Spieleabende auf echten Rechnern** mit bis zu acht Geräten.
 
 ## Mehr
 

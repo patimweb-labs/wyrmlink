@@ -176,6 +176,62 @@ ok "Adresskonflikt wird erklärt, nichts bleibt zurück"
 sha256sum -c --quiet dns.vorher || bad DNS
 ok "DNS unverändert"
 kill $relay; wait $relay || bad "Relay endet nicht sauber"
+
+# The same with a real server, an invitation and the program with the rights.
+ip -n gast link del vpn
+ip -n relay addr add 192.0.2.100/32 dev lo
+ip -n host route add 192.0.2.100/32 via 192.0.2.5
+ip -n gast route add 192.0.2.100/32 via 192.0.2.9
+state host >host.vorher; state gast >gast.vorher
+# Unencrypted is allowed on one's own computer only, so a cable leads there.
+cat >kabel.py <<'P'
+import socket, threading
+s = socket.create_server(('127.0.0.1', 8080))
+def go(a, b):
+    try:
+        while d := a.recv(65536): b.sendall(d)
+    except OSError: pass
+    for x in (a, b):
+        try: x.shutdown(2)
+        except OSError: pass
+while True:
+    a, _ = s.accept(); b = socket.create_connection(('192.0.2.100', 8080))
+    for x, y in ((a, b), (b, a)): threading.Thread(target=go, args=(x, y), daemon=True).start()
+P
+word=ein-langes-kennwort
+WYRMLINK_KENNWORT=$word WYRMLINK_RELAY_NAME=192.0.2.100 ip netns exec relay "$bin/wyrmlink-server" >vermittler.log 2>&1 &
+middle=$!
+for n in host gast; do ip netns exec $n python3 -I kabel.py >kabel-$n.log 2>&1 & done
+sleep .7
+echo $word | ip netns exec host "$bin/wyrmlink-node" gastgeber http://127.0.0.1:8080 >einladung.txt 2>&1 &
+host=$!
+for _ in {1..50}; do grep -q ^link einladung.txt && break; sleep .1; done
+grep -q '^bereit' einladung.txt || { cat einladung.txt; bad "Runde nicht erstellt"; }
+there=$(sed -n 's/^bereit Some(\(.*\))/\1/p' einladung.txt)
+sleep .2
+sed -n 's/^link //p' einladung.txt | ip netns exec gast "$bin/wyrmlink-node" gast >beitritt.log 2>&1 &
+gast=$!
+for _ in {1..50}; do grep -q ^bereit beitritt.log && break; sleep .1; done
+grep -q "^bereit Some($there)" beitritt.log || { cat beitritt.log; bad "Beitritt gescheitert"; }
+r=$(play udp "$there" 7777 120) || bad "UDP mit Einladung: $r"
+ok "Einladung, UDP-Spiel: $r"
+r=$(play tcp "$there" 25565 3000000) || bad "TCP mit Einladung: $r"
+ok "Einladung, TCP: $r Byte"
+play tcp "$there" 22 9 >/dev/null && bad "Port 22 offen"
+ok "Einladung, anderer Port bleibt zu"
+# Killed: the helper notices the closed pipe and takes the adapter along.
+kill -9 $gast
+wait $gast 2>/dev/null || true; sleep .5
+state gast | diff - gast.vorher || bad "Gast hinterlässt Spuren"
+ok "Gast abgestürzt: Hilfsprogramm räumt auf"
+kill $middle; wait $middle || bad "Server endet nicht sauber"
+for _ in {1..400}; do grep -q ^ende einladung.txt && break; sleep .1; done
+grep -q '^ende' einladung.txt || bad "Host spielt ohne Server weiter"
+wait $host || true; sleep .3
+state host | diff - host.vorher || bad "Host hinterlässt Spuren"
+ok "ohne Server endet die Runde von selbst, nichts bleibt zurück"
+[[ -z $(pgrep wyrmlink-dienst) ]] || bad "Hilfsprogramm läuft weiter"
+grep -q "$word" vermittler.log beitritt.log && bad "Kennwort im Protokoll"
 [[ $(grep -c "$t0\|$hk\|$gk" ./*.log | awk -F: '{s+=$2} END {print s}') == 0 ]] || bad "Geheimnis im Protokoll"
 ok "keine Geheimnisse in den Protokollen"
 echo "Alles bestanden"

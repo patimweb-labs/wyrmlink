@@ -42,12 +42,18 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           sudo apt-get install -y tcpdump
           tests/netz.sh
-          docker compose config -q
+          export WYRMLINK_KENNWORT=nur-fuer-die-pruefung
           docker compose build
+          docker compose up -d --wait
+          docker compose logs
+          docker compose down
       - if: runner.os == 'macOS'
         env:
           CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER: sudo -E
-        run: cargo test --locked -p wyrmlink-platform -- --ignored
+        run: |
+          cargo build --locked -p wyrmlink-dienst
+          export WYRMLINK_DIENST=$PWD/target/debug/wyrmlink-dienst
+          cargo test --locked -p wyrmlink-platform -- --ignored --test-threads 1
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -55,4 +61,7 @@ jobs:
           if ((Get-FileHash wintun.zip).Hash -ne '07C256185D6EE3652E09FA55C0B673E2624B565E02C4B9091C79CA7D2F24EF51') { throw 'Wintun verändert' }
           Expand-Archive wintun.zip wintun
           Copy-Item wintun/wintun/bin/amd64/wintun.dll crates/platform/
-          cargo test --locked -p wyrmlink-platform -- --ignored
+          cargo build --locked -p wyrmlink-dienst
+          Copy-Item wintun/wintun/bin/amd64/wintun.dll target/debug/
+          $env:WYRMLINK_DIENST = "$PWD\target\debug\wyrmlink-dienst.exe"
+          cargo test --locked -p wyrmlink-platform -- --ignored --test-threads 1

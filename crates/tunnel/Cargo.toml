@@ -17,4 +17,4 @@ wyrmlink-core.workspace = true
 [dev-dependencies]
 getrandom.workspace = true
 rcgen.workspace = true
-wyrmlink-relay = { path = "../relay" }
+wyrmlink-relay.workspace = true

@@ -6,7 +6,7 @@ Stand 28.12.2026, Version 0.1.0. Es gibt kein Release, und nichts davon ist unab
 
 | Punkt | Ergebnis |
 | --- | --- |
-| Rust-Workspace | `core`, `tunnel`, `platform`, `relay` und `node` (Testclient ohne Fenster). `desktop` und `coordinator` entstehen mit L2. |
+| Rust-Workspace | `core`, `tunnel`, `platform`, `relay` und `node` (Testclient ohne Fenster), seit L2 auch `server`, `client`, `helper` und `desktop`. |
 | CI | `.github/workflows/pruefen.yml` für Windows, macOS und Linux. Läuft auf GitHub, sobald der Spiegel aus Gitea eingerichtet ist. |
 | Adapter anlegen und entfernen | Linux: bestanden, auch nach `kill -9`. Windows und macOS: `platform` übersetzt ohne Warnung, Verhalten ungeprüft. |
 | Abbruch nach halber Einrichtung | Linux: Adapter angelegt, zweite Route scheitert, danach ist alles wie vorher. |
@@ -30,6 +30,29 @@ Stand 28.12.2026, Version 0.1.0. Es gibt kein Release, und nichts davon ist unab
 
 Die Tests in `crates/tunnel` prüfen zusätzlich einen Gast mit veränderter App: Falsche Quelladresse, Fragmente und fremde Ziele scheitern am Filter des Gastgebers, Pakete von Gast zu Gast am Relay. Das ersetzt die Abnahme von L3 nicht.
 
+## L2 · Echte Einladung: auf Linux im nachgebauten Netz erledigt
+
+Ein Serverprogramm (`crates/server`) mit Einladungen und Relay, `crates/client` für den Ablauf, `crates/helper` als Hilfsprogramm mit Rechten, `crates/desktop` als App.
+
+| Prüfung | Ergebnis |
+| --- | --- |
+| Zwei lösen denselben Link gleichzeitig ein | genau einer kommt durch |
+| Link nur ansehen, beliebig oft | bleibt gültig |
+| Abgelaufener oder benutzter Link | abgewiesen |
+| Ohne Bestätigung des Gastgebers | kein Verkehr, kein Adapter beim Gast |
+| Gast gibt sich als Gastgeber aus | Server trennt ihn |
+| Server vertauscht Schlüssel | kein Handshake, weil der Teil aus dem Link fehlt |
+| Entfernen eines Gastes | unter 1 s, auch wenn der Server gerade nicht erreichbar ist |
+| Kurze Unterbrechung zum Server | Runde läuft weiter |
+| Server bleibt weg | beide Seiten enden nach 30 s, Adapter weg |
+| 1000 falsche Versuche von verschiedenen Adressen | Gäste kommen trotzdem hinein, Kennwortraten bleibt gebremst |
+| App abgestürzt (`kill -9`) | Hilfsprogramm bemerkt es und räumt auf |
+| Drei echte App-Fenster mit spielähnlichem Verkehr | Werte auf beiden Seiten stimmen überein |
+
+Statistik: Jede Sekunde ein Prüfpaket von 28 Byte im Tunnel, das nie den Adapter erreicht. Höchstens vier Antworten je Sekunde.
+
+Nur übersetzt, noch nicht auf echten Rechnern ausprobiert: Rechteabfrage unter Linux (`pkexec`, danach gibt das Hilfsprogramm die Rechte ab), Windows (`runas`, benannte Pipe mit Prüfung der Prozessnummer) und macOS (`osascript`, Unix-Socket mit Prüfung des Benutzers).
+
 ## Befehle
 
 ```sh
@@ -37,7 +60,7 @@ cargo fmt --check
 cargo clippy --workspace --locked --all-targets -- -D warnings
 cargo test --workspace --locked
 tests/netz.sh                      # Linux, ohne Root
-podman build -t wyrmlink-relay:local .
+podman build -t wyrmlink-server:local .
 ```
 
 `cargo test -p wyrmlink-platform -- --ignored` verändert das Netz wirklich und gehört nur in eine virtuelle Maschine.
@@ -54,13 +77,18 @@ podman build -t wyrmlink-relay:local .
 
 **Schlüsseltausch zum Relay** nur mit X25519MLKEM768, ohne Rückfall. Der WireGuard-Teil darin ist nicht gegen Quantenrechner geschützt.
 
-**Berechtigungen** sind in L1 feste Testwerte in einer Datei ohne Ablauf. Kurzlebige kommen mit dem Koordinator in L2. Bis dahin gehört das Relay nicht ins Internet.
+**Berechtigungen** für das Relay vergibt der Server je Platz neu und zieht sie beim Entfernen sofort zurück. Das einzelne Programm `wyrmlink-relay` mit festen Testwerten dient nur noch `tests/netz.sh`.
+
+**Abweichungen von der Architektur in L2.** Keine Konten und keine Datenbank: Gastgeber weisen sich mit einem Kennwort des Servers aus, Runden liegen nur im Arbeitsspeicher und enden mit ihm. Das spart gespeicherte Daten und passt zu einem Server für Freunde. Links gelten eine Stunde statt zehn Minuten, weil Freunde nicht sofort lesen; dafür bestätigt der Gastgeber jeden Gast. Statt Fingerabdrücke zu vergleichen, steckt ein gemeinsamer WireGuard-Schlüssel im Link. Der Server erhält davon nur einen abgeleiteten Wert (HMAC-SHA256).
+
+**Bekannte Grenze.** Wer den Link abfängt, bevor der Freund ihn benutzt, kann sich unter fremdem Namen melden. Der Gastgeber sieht dann eine Anfrage, und der Freund kommt mit demselben Link nicht mehr hinein.
+
+**Kennwort des Servers** liegt in den Einstellungen der App im Klartext, unter Linux und macOS nur für den eigenen Benutzer lesbar.
 
 ## Offene Plattformfragen
 
 - Windows: `wintun.dll` ist von WireGuard signiert und muss mitgeliefert werden. Die Lizenz der fertigen DLL ist gegen GPL-3.0 zu prüfen. Welche Windows-Firewall-Abfrage kommt beim Gastgeber?
 - Windows und macOS: signierte Pakete brauchen ein Zertifikat beziehungsweise ein Apple-Entwicklerkonto.
 - macOS: Der jetzige Weg (utun) braucht Root. Eine Network Extension braucht zusätzlich eine Berechtigung von Apple.
-- Linux: Der Client braucht `CAP_NET_ADMIN`. Der kleine Dienst mit geprüfter IPC aus der Architektur fehlt noch.
+- Linux: Liegt das Hilfsprogramm in einem Ordner, den der Benutzer selbst ändern kann, könnte ein anderes Programm es austauschen. Pakete müssen es deshalb als root nach `/usr` legen.
 - Zwei echte Rechner sind noch nicht getestet, ebenso kein echtes Spiel.
-- Healthcheck, TLS-Erneuerung und Datenbank fehlen, sie gehören zum Koordinator.

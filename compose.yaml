@@ -1,19 +1,23 @@
 # Einstellungen stehen in .env (Vorlage: .env.example).
 services:
-  relay:
+  wyrmlink:
     build:
       context: .
       args:
         JOBS: "${WYRMLINK_BAU_JOBS:-2}"
-    image: wyrmlink-relay:local
+    image: wyrmlink-server:local
     init: true
     restart: unless-stopped
+    environment:
+      WYRMLINK_KENNWORT: "${WYRMLINK_KENNWORT:?Bitte in .env setzen}"
+      WYRMLINK_PROXY: "${WYRMLINK_PROXY:-1}"
+      WYRMLINK_RELAY_NAME: "${WYRMLINK_RELAY_NAME:-}"
+      WYRMLINK_RELAY_PORT: "${WYRMLINK_RELAY_PORT:-8443}"
     ports:
-      - "${WYRMLINK_PORT:-8443}:8443/udp"
-    volumes:
-      # zertifikat.pem, zertifikat.key und berechtigungen.json,
-      # lesbar für den Benutzer 10001.
-      - "${WYRMLINK_DATEN:-./daten}:/daten:ro"
+      # Nur für den Proxy davor, der die Verschlüsselung mitbringt.
+      - "${WYRMLINK_ADRESSE:-127.0.0.1:8096}:8080/tcp"
+      # Der einzige Port, der am Router offen sein muss, neben 443 des Proxys.
+      - "${WYRMLINK_RELAY_PORT:-8443}:8443/udp"
     mem_limit: "${WYRMLINK_RAM:-256m}"
     pids_limit: 64
     read_only: true

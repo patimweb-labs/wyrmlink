@@ -79,6 +79,12 @@ impl Link {
         }
     }
 }
+/// The one certificate the server has told us about, and no other.
+pub fn only(der: Vec<u8>) -> Result<RootCertStore> {
+    let mut one = RootCertStore::empty();
+    one.add(der.into())?;
+    Ok(one)
+}
 /// Certificates in PEM form that the relay is checked against.
 pub fn roots(pem: &[u8]) -> Result<RootCertStore> {
     use rustls::pki_types::{CertificateDer, pem::PemObject};

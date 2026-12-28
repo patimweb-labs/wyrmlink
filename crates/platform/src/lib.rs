@@ -1,5 +1,7 @@
 //! The network adapter. Everything here disappears together with the process,
 //! also if it is killed: the system owns nothing that would have to be undone.
+pub mod remote;
+mod start;
 use anyhow::{Context, Result, bail};
 use route_manager::{AsyncRouteManager, Route};
 use std::net::{IpAddr, Ipv4Addr};
@@ -40,13 +42,21 @@ impl Adapter {
         let mut routes = AsyncRouteManager::new()?;
         let wanted: Vec<_> = peers.iter().copied().chain([me]).collect();
         if let Some((a, net)) = conflict(&routes.list().await?, &wanted) {
-            bail!("{a} gehört auf diesem Rechner schon zum Netz {net}")
+            let why = format!("{a} gehört auf diesem Rechner schon zum Netz {net}");
+            return Err(wyrmlink_core::Taken(why).into());
         }
         let builder = DeviceBuilder::new().ipv4(me, 32, None);
         // Only for IPv4: Windows refuses anything below 1280 for IPv6, which the
         // tunnel does not carry anyway.
         #[cfg(windows)]
         let builder = builder.mtu_v4(mtu);
+        // With these rights the library may only come from our own folder.
+        #[cfg(windows)]
+        let builder = match std::env::current_exe()?.with_file_name("wintun.dll") {
+            p if p.is_file() => builder.wintun_file(p.to_string_lossy().into_owned()),
+            _ if cfg!(test) => builder,
+            _ => bail!("Neben dem Programm fehlt wintun.dll"),
+        };
         #[cfg(not(windows))]
         let builder = builder.mtu(mtu);
         // macOS numbers its adapters by itself.
@@ -114,5 +124,45 @@ mod tests {
         drop(a);
         tokio::time::sleep(std::time::Duration::from_secs(1)).await;
         assert_eq!(list().await, before);
+    }
+    /// The whole way with the real program: started, asked, used, gone.
+    /// Needs its path in WYRMLINK_DIENST.
+    #[tokio::test]
+    #[ignore = "Changes the network of this machine"]
+    async fn the_helper_brings_an_adapter() {
+        let program = std::env::var_os("WYRMLINK_DIENST").expect("WYRMLINK_DIENST");
+        let me = Ipv4Addr::new(10, 113, 77, 1);
+        let peers = [2, 3].map(|n| Ipv4Addr::new(10, 113, 77, n));
+        let there = async || {
+            let all = AsyncRouteManager::new().unwrap().list().await.unwrap();
+            all.iter().any(|r| r.destination() == IpAddr::V4(peers[0]))
+        };
+        let a = remote::Remote::open(program.as_ref(), me, &peers).await;
+        let a = a.unwrap();
+        assert!(there().await);
+        // A packet from the system arrives here.
+        let s = tokio::net::UdpSocket::bind((me, 0)).await.unwrap();
+        let mut b = vec![0; 2000];
+        let got = async {
+            loop {
+                s.send_to(b"hello", (peers[0], 7777)).await.unwrap();
+                let wait = std::time::Duration::from_millis(300);
+                if let Ok(n) = tokio::time::timeout(wait, a.receive(&mut b)).await
+                    && b[..n.unwrap()].ends_with(b"hello")
+                {
+                    break;
+                }
+            }
+        };
+        let most = std::time::Duration::from_secs(10);
+        tokio::time::timeout(most, got).await.unwrap();
+        drop(a);
+        for _ in 0..50 {
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            if !there().await {
+                return;
+            }
+        }
+        panic!("the adapter stays");
     }
 }
