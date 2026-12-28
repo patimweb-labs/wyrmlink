@@ -303,6 +303,10 @@ impl App {
             self.note = None;
             return;
         }
+        // An area keeps the width of the text before, so this one says its own.
+        let font = TextStyle::Body.resolve(ui.style());
+        let galley = (ui.painter()).layout_no_wrap(text.clone(), font, look().text);
+        let width = (galley.size().x + 1.).min(ui.ctx().content_rect().width() - 64.);
         Area::new(Id::unique("note"))
             .anchor(Align2::CENTER_BOTTOM, vec2(0., -22.))
             .order(Order::Tooltip)
@@ -312,7 +316,10 @@ impl App {
                     .stroke(Stroke::new(1., look().edge))
                     .corner_radius(round(10))
                     .inner_margin(Margin::symmetric(16, 10))
-                    .show(ui, |ui| ui.label(text.as_str()))
+                    .show(ui, |ui| {
+                        ui.set_width(width);
+                        ui.label(text.as_str())
+                    })
             });
         ui.ctx().request_repaint_after(Duration::from_millis(500));
     }

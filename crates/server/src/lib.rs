@@ -160,6 +160,10 @@ async fn close(socket: &mut WebSocket, reason: &str) {
     let reason = reason.into();
     say(socket, &ToDevice::Closed { reason }).await;
     let _ = timeout(Duration::from_secs(2), socket.send(Message::Close(None))).await;
+    // Windows throws the last message away if we hang up while something of the
+    // other side is still unread. So it hangs up first, but gets no long wait.
+    let read = async { while let Some(Ok(_)) = socket.recv().await {} };
+    let _ = timeout(Duration::from_secs(2), read).await;
 }
 enum Heard {
     Message(ToServer),
@@ -204,6 +208,8 @@ async fn sit(s: &Shared, at: Sitting, socket: &mut WebSocket, rest: &mut Receive
     let (mut minute, mut count) = (Instant::now(), 0);
     loop {
         tokio::select! {
+            // First what was promised, then what comes next.
+            biased;
             m = rest.recv() => match m {
                 Some(ToDevice::Closed { reason }) => return close(socket, &reason).await,
                 Some(m) => if !say(socket, &m).await { break },
@@ -227,8 +233,9 @@ async fn sit(s: &Shared, at: Sitting, socket: &mut WebSocket, rest: &mut Receive
                     _ => Err("Unerwartete Nachricht"),
                 };
                 if let Err(why) = done {
-                    close(socket, why).await;
-                    break
+                    // The seat is free at once, however long saying so takes.
+                    s.rooms.lock().unwrap().lost(at, Instant::now());
+                    return close(socket, why).await
                 }
             }
         }

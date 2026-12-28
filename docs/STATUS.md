@@ -92,3 +92,9 @@ podman build -t wyrmlink-server:local .
 - macOS: Der jetzige Weg (utun) braucht Root. Eine Network Extension braucht zusätzlich eine Berechtigung von Apple.
 - Linux: Liegt das Hilfsprogramm in einem Ordner, den der Benutzer selbst ändern kann, könnte ein anderes Programm es austauschen. Pakete müssen es deshalb als root nach `/usr` legen.
 - Zwei echte Rechner sind noch nicht getestet, ebenso kein echtes Spiel.
+
+### Prüfung auf GitHub, Lauf 52371266923
+
+- Linux samt Compose bestanden.
+- Windows: Build bestanden, drei der sieben Runden-Tests nicht. Der Server legte gleich nach der letzten Nachricht auf, Windows verwarf sie dann. Der Server wartet jetzt bis zu zwei Sekunden, bis die Gegenseite auflegt, und gibt den Platz schon vorher frei. Lokal dreimal bestanden, der neue Lauf unter Windows steht aus.
+- macOS wurde nach dem Fehlschlag abgebrochen.

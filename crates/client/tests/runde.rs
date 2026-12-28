@@ -396,7 +396,12 @@ async fn a_guest_cannot_play_the_host() {
                 told.push_str(&t)
             }
         }
-        assert!(told.contains("about") && !told.contains("ticket"), "{told}");
+        // Too large is cut off without another word.
+        let cut = t.len() > 16_384 && told.is_empty();
+        assert!(
+            (cut || told.contains("about")) && !told.contains("ticket"),
+            "{told}"
+        );
         until(&mut h, |v| v.guests.is_empty()).await;
         assert_eq!(h.view.borrow().phase, Phase::Playing);
     }
