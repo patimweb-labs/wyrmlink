@@ -8,15 +8,17 @@ Ein privates Netz für den Spieleabend. Einer startet das Spiel, die anderen spi
 
 > **Frühe Version zum Ausprobieren.** Einladung, App und Statistik laufen auf Linux in einem nachgebauten Netz. Es fehlen noch Tests zwischen echten Rechnern und eine unabhängige Sicherheitsprüfung. Was geprüft ist, steht in [docs/STATUS.md](docs/STATUS.md).
 
-## Herunterladen
+## Installieren
 
-| System | Datei | Starten |
+| System | Datei | So geht es |
 | --- | --- | --- |
-| Windows | [WyrmLink-Windows-x86_64.zip](https://github.com/patimweb-labs/wyrmlink/releases/latest/download/WyrmLink-Windows-x86_64.zip) | Ganz entpacken, `wyrmlink.exe` starten. Beim ersten Mal „Weitere Informationen“ und „Trotzdem ausführen“ wählen |
-| macOS | [Apple-Chip](https://github.com/patimweb-labs/wyrmlink/releases/latest/download/WyrmLink-macOS-Apple.zip) · [Intel](https://github.com/patimweb-labs/wyrmlink/releases/latest/download/WyrmLink-macOS-Intel.zip) | Entpacken und in „Programme“ legen. Beim ersten Mal unter Systemeinstellungen → Datenschutz & Sicherheit erlauben |
-| Linux | [WyrmLink-Linux-x86_64.tar.gz](https://github.com/patimweb-labs/wyrmlink/releases/latest/download/WyrmLink-Linux-x86_64.tar.gz) | Entpacken und `./einrichten.sh` ausführen. Gebaut auf Ubuntu 24.04 |
+| Windows | [Setup](https://github.com/patimweb-labs/wyrmlink/releases/latest/download/WyrmLink-Windows-Setup.exe) | Öffnen und installieren. Beim ersten Mal „Weitere Informationen“ und „Trotzdem ausführen“ wählen |
+| macOS | [Apple-Chip](https://github.com/patimweb-labs/wyrmlink/releases/latest/download/WyrmLink-macOS-Apple.dmg) · [Intel](https://github.com/patimweb-labs/wyrmlink/releases/latest/download/WyrmLink-macOS-Intel.dmg) | Öffnen und die App auf „Programme“ ziehen. Beim ersten Mal unter Systemeinstellungen → Datenschutz & Sicherheit erlauben |
+| Linux | [Ubuntu, Debian](https://github.com/patimweb-labs/wyrmlink/releases/latest/download/WyrmLink-Linux.deb) · [Fedora](https://github.com/patimweb-labs/wyrmlink/releases/latest/download/WyrmLink-Linux.rpm) | Doppelklicken und installieren. Ab Ubuntu 24.04 |
 
-Die Pakete sind noch nicht signiert, daher die Rückfragen. Die Prüfsummen stehen beim [Release](https://github.com/patimweb-labs/wyrmlink/releases/latest). Du brauchst außerdem einen [eigenen Server](#eigener-server).
+**Updates** meldet die App selbst. Ein Klick auf „Jetzt aktualisieren“ lädt die neue Version, prüft ihre Signatur und installiert sie.
+
+Windows und macOS fragen beim ersten Mal nach, weil die Pakete dort nicht angemeldet sind. Die Prüfsummen stehen beim [Release](https://github.com/patimweb-labs/wyrmlink/releases/latest). Du brauchst außerdem einen [eigenen Server](#eigener-server).
 
 ## So läuft ein Spieleabend
 

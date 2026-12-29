@@ -1,6 +1,6 @@
 # Stand
 
-Stand 28.12.2026, Version 0.1.1. Das erste Release dient dem Ausprobieren, nichts davon ist unabhängig geprüft.
+Stand 29.12.2026, Version 0.2.0. Das erste Release dient dem Ausprobieren, nichts davon ist unabhängig geprüft.
 
 ## L0 · Risiken zuerst: auf Linux erledigt, Windows und macOS offen
 

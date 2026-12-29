@@ -16,10 +16,13 @@ getrandom.workspace = true
 hex.workspace = true
 image = { version = "0.25", default-features = false, features = ["png", "ico"] }
 notify-rust = "4"
+ring = "0.17"
+semver = "1"
 serde.workspace = true
 serde_json.workspace = true
 subtle.workspace = true
 sys-locale = "0.3"
+ureq = "3"
 tokio.workspace = true
 wyrmlink-client.workspace = true
 wyrmlink-core.workspace = true

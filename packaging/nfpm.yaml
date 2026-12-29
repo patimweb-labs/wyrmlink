@@ -1,0 +1,29 @@
+# DEB und RPM. Aufruf aus dem Projektordner mit VERSION in der Umgebung.
+name: wyrmlink
+arch: amd64
+version: ${VERSION}
+maintainer: patimweb <noreply@github.com>
+vendor: patimweb
+description: Privates Netz für den Spieleabend
+homepage: https://github.com/patimweb-labs/wyrmlink
+license: GPL-3.0-only
+section: net
+contents:
+  - src: target/release/wyrmlink
+    dst: /usr/bin/wyrmlink
+    file_info: { mode: 0755 }
+  - src: target/release/wyrmlink-dienst
+    dst: /usr/bin/wyrmlink-dienst
+    file_info: { mode: 0755 }
+  - src: packaging/wyrmlink.desktop
+    dst: /usr/share/applications/wyrmlink.desktop
+  - src: crates/desktop/assets/icon.png
+    dst: /usr/share/icons/hicolor/512x512/apps/wyrmlink.png
+  - src: LICENSE
+    dst: /usr/share/licenses/wyrmlink/LICENSE
+overrides:
+  deb:
+    depends: ["libc6 (>= 2.39)", libgcc-s1]
+    recommends: [pkexec, xdg-utils]
+  rpm:
+    depends: ["glibc >= 2.39", libgcc]
