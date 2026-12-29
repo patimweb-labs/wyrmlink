@@ -61,6 +61,8 @@ pub struct Guest {
     pub seat: u8,
     pub name: String,
     pub approved: bool,
+    /// The same number stands on the screen of the guest, if it is the right one.
+    pub check: String,
     /// The tunnel to this guest stands.
     pub connected: bool,
     pub flow: Flow,
@@ -79,6 +81,8 @@ pub struct View {
     pub manages_links: bool,
     pub pending: bool,
     pub guests: Vec<Guest>,
+    /// For the guest, to compare with the host before it is let in.
+    pub check: String,
     /// For the guest: the tunnel to the host stands.
     pub connected: bool,
     /// The server is reachable. Otherwise the round ends soon.
@@ -134,6 +138,7 @@ fn start(cards: impl Cards, part: Part) -> Session {
         manages_links: false,
         pending: false,
         guests: vec![],
+        check: String::new(),
         connected: false,
         online: true,
         ping: None,
@@ -229,7 +234,13 @@ async fn run<C: Cards>(
             News::Message(ToDevice::Seat { place, info }) => break (place, checked(info)?),
             News::Message(ToDevice::About { info }) => {
                 let info = checked(info)?;
-                show.send_modify(|v| (v.phase, v.info) = (Phase::Asking, Some(info)))
+                let check = match part {
+                    Part::Guest(i, _) => i.check(&key),
+                    Part::Host(_) => String::new(),
+                };
+                show.send_modify(|v| {
+                    (v.phase, v.info, v.check) = (Phase::Asking, Some(info), check)
+                })
             }
             News::Message(_) | News::Line(..) => (),
             News::Over(why) => return Ok(why),
@@ -624,6 +635,7 @@ impl Table {
             seat: g.seat,
             name: g.name.clone(),
             approved: self.inside.contains_key(&g.seat),
+            check: (self.invited.get(&g.number)).map_or_else(String::new, |i| i.check(&g.key)),
             connected: g.here && n.connected.contains(&g.seat),
             flow: stats.flow(g.seat),
         };

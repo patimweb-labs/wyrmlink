@@ -5011,7 +5011,7 @@ checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 
 [[package]]
 name = "wyrmlink"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "crossbeam-channel",
@@ -5042,7 +5042,7 @@ dependencies = [
 
 [[package]]
 name = "wyrmlink-client"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -5062,7 +5062,7 @@ dependencies = [
 
 [[package]]
 name = "wyrmlink-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -5075,7 +5075,7 @@ dependencies = [
 
 [[package]]
 name = "wyrmlink-dienst"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "tokio",
@@ -5084,7 +5084,7 @@ dependencies = [
 
 [[package]]
 name = "wyrmlink-node"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "boringtun",
@@ -5101,7 +5101,7 @@ dependencies = [
 
 [[package]]
 name = "wyrmlink-platform"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "getrandom 0.3.4",
@@ -5118,7 +5118,7 @@ dependencies = [
 
 [[package]]
 name = "wyrmlink-relay"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "quinn",
@@ -5132,7 +5132,7 @@ dependencies = [
 
 [[package]]
 name = "wyrmlink-server"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -5150,7 +5150,7 @@ dependencies = [
 
 [[package]]
 name = "wyrmlink-tunnel"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "boringtun",

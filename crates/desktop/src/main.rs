@@ -627,6 +627,15 @@ impl App {
                 ADAPTER
             },
         );
+        if asking && !v.check.is_empty() {
+            ui.add_space(8.);
+            ui.label(RichText::new(t("Prüfnummer")).color(look().dim).size(13.));
+            ui.label(RichText::new(&v.check).monospace().size(20.));
+            hint(
+                ui,
+                "Lies sie deinem Gastgeber vor. Bei ihm muss dieselbe Nummer stehen.",
+            );
+        }
         ui.add_space(8.);
         let b = btn(icons::X, "Abbrechen", Tone::Plain).width(width);
         if ui.add(b).clicked() {
@@ -882,7 +891,17 @@ impl App {
                         if ui.add(b).clicked() {
                             act.push(Do::Approve(g.seat))
                         }
-                    })
+                    });
+                    if !g.approved && !g.check.is_empty() {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(RichText::new(t("Prüfnummer")).color(look().dim).size(13.));
+                            ui.label(RichText::new(&g.check).monospace().size(16.));
+                        });
+                        hint(
+                            ui,
+                            "Lass dir die Nummer vorlesen. Ist sie anders, hat jemand die Einladung abgefangen: Lehne ab.",
+                        );
+                    }
                 });
             }
         });

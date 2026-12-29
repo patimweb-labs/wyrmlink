@@ -59,6 +59,18 @@ impl Invitation {
     pub fn shared(&self) -> Secret {
         self.derive("wyrmlink/0 preshared")
     }
+    /// Shown to the guest and beside its request at the host. Whoever took the
+    /// link on its way has another key and therefore another number. Long
+    /// enough that nobody finds a fitting key while the host is waiting.
+    pub fn check(&self, guest: &Secret) -> String {
+        let mut m = Hmac::<Sha256>::new_from_slice(&self.secret.0).expect("any length");
+        m.update(b"wyrmlink/0 check");
+        m.update(&guest.0);
+        let b = m.finalize().into_bytes();
+        let n = u128::from_be_bytes(b[..16].try_into().expect("16 of 32"));
+        let s = format!("{:016}", n % 10u128.pow(16));
+        format!("{} {} {} {}", &s[..4], &s[4..8], &s[8..12], &s[12..])
+    }
 }
 #[cfg(test)]
 mod tests {
@@ -95,6 +107,19 @@ mod tests {
         for (n, a) in all.iter().enumerate() {
             assert!(all[n + 1..].iter().all(|b| a != b));
         }
+    }
+    #[test]
+    fn the_number_belongs_to_link_and_guest() {
+        let i = |n| Invitation {
+            server: "https://a".into(),
+            secret: Secret([n; 32]),
+        };
+        let s = i(1).check(&Secret([7; 32]));
+        assert_eq!(s.len(), 19);
+        assert!(s.bytes().all(|b| b.is_ascii_digit() || b == b' '));
+        assert_eq!(s, i(1).check(&Secret([7; 32])));
+        assert_ne!(s, i(1).check(&Secret([8; 32])));
+        assert_ne!(s, i(2).check(&Secret([7; 32])));
     }
     #[test]
     fn servers_are_typed_in_many_ways() {

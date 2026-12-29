@@ -1,6 +1,13 @@
 # Stand
 
-Stand 29.12.2026, Version 0.2.0. Das erste Release dient dem Ausprobieren, nichts davon ist unabhängig geprüft.
+Stand 29.12.2026, Version 0.3.0. Das erste Release dient dem Ausprobieren, nichts davon ist unabhängig geprüft.
+
+## Sicherheit in 0.3.0
+
+- **Prüfnummer:** 16 Ziffern aus HMAC-SHA256 über das Geheimnis im Link und den öffentlichen Schlüssel des Gasts. Gast und Gastgeber rechnen sie selbst aus, der Server ist nicht beteiligt. Am Protokoll ändert sich nichts. Sieht nur eine Seite die Nummer, hat die andere noch 0.2.0. Der Vergleich ist freiwillig, die App erzwingt ihn nicht.
+- **Releases:** signierte Prüfsummen, Herkunftsnachweis von GitHub, alle fremden Aktionen auf einen festen Commit gesetzt.
+- Geprüft auf Linux mit `cargo test --workspace --locked`, darunter eine ganze Runde, in der beide Seiten dieselbe Nummer sehen. `tests/netz.sh` lief für 0.3.0 nicht noch einmal.
+- **Offen:** unabhängige Prüfung, formaler Nachweis, Apple- und Microsoft-Signatur.
 
 ## Einladungen und Wiederverbindung
 

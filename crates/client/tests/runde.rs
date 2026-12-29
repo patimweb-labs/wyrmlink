@@ -157,6 +157,9 @@ async fn friends_play_a_round() {
     until(&mut g, |v| v.phase == Phase::Asking).await;
     let v = until(&mut h, |v| !v.guests.is_empty()).await;
     assert!(!v.guests[0].approved && v.guests[0].name == "Mira");
+    // Both can compare that nobody else used the link.
+    let check = g.view.borrow().check.clone();
+    assert!(check.len() == 19 && check == v.guests[0].check);
     // Nothing has been changed at the guest's computer yet.
     sleep(Duration::from_millis(400)).await;
     assert!(gd.opened.lock().unwrap().is_empty());

@@ -20,6 +20,14 @@ Ein privates Netz für den Spieleabend. Einer startet das Spiel, die anderen spi
 
 Windows und macOS fragen beim ersten Mal nach, weil die Pakete dort nicht angemeldet sind. Die Prüfsummen stehen beim [Release](https://github.com/patimweb-labs/wyrmlink/releases/latest). Du brauchst außerdem einen [eigenen Server](#eigener-server).
 
+**Echtheit prüfen.** Jedes Release ab dieser Version hat signierte Prüfsummen und einen Herkunftsnachweis. Er zeigt, dass GitHub die Datei aus dem öffentlichen Quelltext gebaut hat:
+
+```bash
+gh attestation verify WyrmLink-Linux.deb --repo patimweb-labs/wyrmlink
+```
+
+`SHA256SUMS.sig` ist die Ed25519-Unterschrift unter `SHA256SUMS`, unser öffentlicher Schlüssel ist `5883bc724986f24d7be854b7773c9eb49357f4fa93dfe574d387fd03d01c4166`.
+
 ## Einladungen im Blick behalten
 
 Mit dem aktuellen Server zeigt die App die Zahl der offenen Links und die Restzeit des neuesten Links. Erst nach der Bestätigung durch den Server kannst du ihn kopieren. Sobald ihn jemand einlöst, verschwindet er aus der Kopierfunktion. Pro Runde können bis zu 16 Einladungen gleichzeitig offen sein.
@@ -44,6 +52,8 @@ Bei einer Unterbrechung pausiert die Linkverwaltung. Nach dem Wiederverbinden fr
 ![Gäste erreichen über das Relay nur den freigegebenen Port beim Gastgeber](docs/netz.svg)
 
 - **Ende zu Ende verschlüsselt mit WireGuard.** Der Server leitet nur weiter. Er kann auch keine Schlüssel unbemerkt vertauschen, denn ein Teil steckt im Einladungslink, und den bekommt er nie zu sehen.
+- **Prüfnummer gegen abgefangene Links.** Wer anklopft, sieht 16 Ziffern, und dieselben stehen beim Gastgeber neben der Anfrage. Lass sie dir vorlesen: Hat jemand anderes den Link benutzt, stimmen sie nicht überein.
+- **Aufzeichnen lohnt nicht.** Der Schlüssel aus dem Link steckt in jeder Verbindung. Wer den Verkehr heute mitschneidet, kann ihn ohne den Link auch mit einem künftigen Quantencomputer nicht lesen.
 - **Nur das Spiel ist erreichbar.** Andere Dienste, dein Heimnetz und die anderen Gäste bleiben gesperrt, auch für eine veränderte App.
 - **Kein Dienst im Hintergrund.** Ein kleines Hilfsprogramm legt den Netzwerkadapter an, nachdem dein System dich gefragt hat, und verschwindet mit der Runde.
 - **Spurlos beendet.** Nach dem Trennen und selbst nach einem Absturz sind Routen, Adapter und DNS wie vorher.
