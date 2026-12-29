@@ -2,6 +2,12 @@
 
 Stand 29.12.2026, Version 0.2.0. Das erste Release dient dem Ausprobieren, nichts davon ist unabhängig geprüft.
 
+## Einladungen und Wiederverbindung
+
+Der Host handelt die Linkverwaltung beim WebSocket-Upgrade aus. Nur der Host darf offene Links anlegen, auflisten und gesammelt widerrufen. Der Server meldet Nummern und Restlaufzeiten. Das Geheimnis bleibt beim Client. Die ursprüngliche Nachricht `Invite` bleibt für ältere Clients erhalten.
+
+Linux-Prüfung mit `cargo test --workspace --locked` und `tests/netz.sh` in isolierten Netzen. Getestet wurden 16 offene Links, eine weitere Anforderung, Widerruf während einer Runde, Ablauf, Einmalnutzung und erneute Synchronisierung. Der Netztest erhielt 300 von 300 UDP-Paketen sowie 120 von 120 nach Einladung zurück, zweimal 3 MB über TCP. DNS und Routing blieben nach dem Test unverändert. Tests mit einem echten Spiel und über zwei Internetanschlüsse stehen aus.
+
 ## L0 · Risiken zuerst: auf Linux erledigt, Windows und macOS offen
 
 | Punkt | Ergebnis |

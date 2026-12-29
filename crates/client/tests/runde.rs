@@ -107,8 +107,7 @@ async fn invite(h: &mut Session) -> Invitation {
     let old = h.view.borrow().link.clone();
     h.act.send(Do::Invite).await.unwrap();
     let v = until(h, |v| v.link.is_some() && v.link != old).await;
-    // The server has to hear about it first.
-    sleep(Duration::from_millis(100)).await;
+    assert!(v.manages_links);
     Invitation::read(&v.link.unwrap()).unwrap()
 }
 async fn joined(h: &mut Session, name: &str) -> (Session, Desk) {
@@ -241,6 +240,7 @@ async fn invitations_are_single_and_short_lived() {
     let late = invite(&mut h).await;
     sleep(Duration::from_millis(2100)).await;
     assert!(look(&late).await.is_err());
+    until(&mut h, |v| v.link.is_none() && v.open_links == 0).await;
     // Refused.
     let i = invite(&mut h).await;
     let mut g = guest(i, "Loki".into(), Desk::default());
@@ -319,8 +319,10 @@ async fn a_short_interruption_does_not_end_the_round() {
     let gp = gd.ends();
     let hello = udp(me, there, (5000, GAME), b"hello");
     assert!(arrives(&gp, &mut hp, &hello).await);
+    let saved = invite(&mut h).await;
     line.send_replace(false);
-    until(&mut h, |v| !v.online).await;
+    let offline = until(&mut h, |v| !v.online).await;
+    assert!(offline.link.is_none());
     // The game itself goes over the relay and does not notice.
     assert!(arrives(&gp, &mut hp, &hello).await);
     // Sent away while the server cannot hear it.
@@ -330,7 +332,8 @@ async fn a_short_interruption_does_not_end_the_round() {
     gp.0.send(hello.clone()).await.unwrap();
     assert_eq!(gets(&mut hp).await, None);
     line.send_replace(true);
-    until(&mut h, |v| v.online).await;
+    let back = until(&mut h, |v| v.online && !v.pending && v.link.is_some()).await;
+    assert_eq!(back.link, Some(saved.show()));
     until(&mut g, |v| v.phase == Phase::Ended).await;
     assert!(h.view.borrow().guests.is_empty());
     // The host can go on after its own way to the relay was made anew.
@@ -415,4 +418,27 @@ async fn a_guest_cannot_play_the_host() {
         let a: ToDevice = serde_json::from_str(&a).unwrap();
         assert!(matches!(a, ToDevice::Closed { .. }));
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn revoke_outstanding_links_without_kicking_players() {
+    let (server, _) = server(Settings::default()).await;
+    let (mut h, _) = opened(&server).await;
+    let (mut guest, _) = joined(&mut h, "Mira").await;
+    until(&mut h, |v| v.link.is_none()).await;
+    let first = invite(&mut h).await;
+    assert!(look(&first).await.is_ok());
+    for _ in 1..wyrmlink_core::round::MAX_LINKS {
+        invite(&mut h).await;
+    }
+    h.act.send(Do::Invite).await.unwrap();
+    h.act.send(Do::RevokeLinks).await.unwrap();
+    until(&mut h, |v| {
+        v.link.is_none() && v.open_links == 0 && !v.pending && v.phase == Phase::Playing
+    })
+    .await;
+    assert!(look(&first).await.is_err());
+    let fresh = invite(&mut h).await;
+    assert!(look(&fresh).await.is_ok());
+    assert_eq!(guest.view.borrow_and_update().phase, Phase::Playing);
 }

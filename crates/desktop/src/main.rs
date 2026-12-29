@@ -55,6 +55,7 @@ struct Profile {
     name: String,
     server: String,
     /// The word of the server, for hosts.
+    #[serde(skip)]
     access: String,
     game: String,
     ports: String,
@@ -88,9 +89,19 @@ impl Default for Profile {
 impl Profile {
     fn load() -> Self {
         let data = std::fs::read(profile_dir().join("settings.json"));
-        data.ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default()
+        let Ok(bytes) = data else {
+            return Self::default();
+        };
+        let Ok(settings) = serde_json::from_slice::<Self>(&bytes) else {
+            return Self::default();
+        };
+        // Migrate only valid profiles that still contain the old password field.
+        if serde_json::from_slice::<serde_json::Value>(&bytes)
+            .is_ok_and(|v| v.get("access").is_some())
+        {
+            settings.save();
+        }
+        settings
     }
     fn save(&self) {
         let dir = profile_dir();
@@ -99,7 +110,7 @@ impl Profile {
         let _ = std::fs::remove_file(&tmp);
         let mut new = std::fs::OpenOptions::new();
         new.write(true).create_new(true);
-        // The word of the server is in there.
+
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut new, 0o600);
         let Ok(data) = serde_json::to_vec_pretty(self) else {
@@ -464,7 +475,7 @@ impl App {
         slide(ui, "Endet nach", hours, Slider::new(&mut p.hours, 1..=12));
         Self::caption(ui, "Server");
         let place = "link.example";
-        field(
+        if field(
             ui,
             "server",
             icons::SERVER,
@@ -472,7 +483,11 @@ impl App {
             place,
             width,
             false,
-        );
+        )
+        .changed()
+        {
+            p.access.clear();
+        }
         let place = "Kennwort des Servers";
         field(
             ui,
@@ -874,21 +889,58 @@ impl App {
         act.into_iter().for_each(|a| self.act(a));
     }
     fn invitation(&mut self, ui: &mut Ui, v: &View) {
-        let (mut copy, mut new) = (false, false);
+        let (mut copy, mut new, mut revoke) = (false, false, false);
+        let ready = v.online && !v.pending;
+        let full = v.open_links >= wyrmlink_core::round::MAX_LINKS;
         Self::card(ui, |ui, _| {
             ui.label(title("Einladung", 17.));
             hint(ui, "Jeder Link gilt eine Stunde und nur für eine Person.");
+            if v.pending && v.online {
+                ui.spinner();
+            }
+            if v.manages_links && ready {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(tf("Offene Links: {}", &[&v.open_links.to_string()]));
+                    if let Some(end) = v.link_until {
+                        let s = end.saturating_duration_since(Instant::now()).as_secs();
+                        ui.label(
+                            RichText::new(tf("Noch {}", &[&format!("{}:{:02}", s / 60, s % 60)]))
+                                .monospace()
+                                .color(look().mint),
+                        );
+                    }
+                });
+            }
+            if full {
+                hint(ui, "Zu viele offene Einladungen");
+            }
             ui.add_space(4.);
             ui.horizontal_wrapped(|ui| {
                 let b = btn(icons::COPY, "Link kopieren", Tone::Primary);
-                copy = ui.add_enabled(v.link.is_some(), b).clicked();
+                copy = ui
+                    .add_enabled(
+                        ready
+                            && v.link.is_some()
+                            && v.link_until.is_some_and(|end| Instant::now() < end),
+                        b,
+                    )
+                    .clicked();
                 let b = btn(icons::PLUS, "Neuer Link", Tone::Plain);
-                new = ui.add(b).clicked();
+                new = ui.add_enabled(ready && !full, b).clicked();
+                if v.manages_links && v.open_links > 0 {
+                    revoke = ui
+                        .add_enabled(
+                            ready,
+                            btn(icons::X, "Alle offenen Links sperren", Tone::Off),
+                        )
+                        .clicked();
+                }
             });
         });
         if new {
             self.act(Do::Invite);
-            self.say(t("Neuer Link ist bereit").into());
+        } else if revoke {
+            self.act(Do::RevokeLinks);
         }
         // Never shown: a screenshot or a stream would give it away.
         if let Some(l) = v.link.clone().filter(|_| copy) {
@@ -956,3 +1008,15 @@ fn person_state(state: &str, connected: bool, flow: &wyrmlink_client::Flow) -> S
 }
 const ADAPTER: &str =
     "Für die Runde entsteht ein Netzwerkadapter. Dein System fragt dich dafür nach Erlaubnis.";
+
+#[test]
+fn password_stays_out_of_settings() {
+    let p = Profile {
+        access: "test-secret".into(),
+        ..Profile::default()
+    };
+    assert!(!serde_json::to_string(&p).unwrap().contains("test-secret"));
+    let old: Profile = serde_json::from_str(r#"{"access":"test-secret","name":"Mira"}"#).unwrap();
+    assert!(old.access.is_empty());
+    assert_eq!(old.name, "Mira");
+}

@@ -15,7 +15,7 @@ use tokio::sync::{mpsc, watch};
 use tokio::time::sleep;
 use wire::{News, Socket, Wire};
 use wyrmlink_core::round::{Info, LEASE, Place, RELAY, Seated, ToDevice, ToServer};
-use wyrmlink_core::round::{plain, sound_openings};
+use wyrmlink_core::round::{LinkAction, MAX_LINKS, plain, sound_openings};
 use wyrmlink_core::{HOST, Invitation, Opening, SEATS, Secret, Taken};
 use wyrmlink_tunnel::engine::{Device, End, Engine, Numbers, Order, Peer};
 use wyrmlink_tunnel::link::{Link, only};
@@ -42,6 +42,7 @@ pub struct Plan {
 /// What the person at this device does. Nobody else lets a guest in.
 pub enum Do {
     Invite,
+    RevokeLinks,
     Approve(u8),
     /// Refuses or removes a guest.
     Remove(u8),
@@ -73,6 +74,10 @@ pub struct View {
     pub address: Option<Ipv4Addr>,
     /// For the host: the newest link, for exactly one guest.
     pub link: Option<String>,
+    pub link_until: Option<Instant>,
+    pub open_links: usize,
+    pub manages_links: bool,
+    pub pending: bool,
     pub guests: Vec<Guest>,
     /// For the guest: the tunnel to the host stands.
     pub connected: bool,
@@ -124,6 +129,10 @@ fn start(cards: impl Cards, part: Part) -> Session {
         until: None,
         address: None,
         link: None,
+        link_until: None,
+        open_links: 0,
+        manages_links: false,
+        pending: false,
         guests: vec![],
         connected: false,
         online: true,
@@ -209,6 +218,7 @@ async fn run<C: Cards>(
         s = begin => s?,
         _ = ended(acts) => return Ok(LEFT.into()),
     };
+    let managed = socket.1;
     let mut wire = Wire::start(server.clone(), socket);
     let (place, info) = loop {
         let news = tokio::select! {
@@ -221,7 +231,7 @@ async fn run<C: Cards>(
                 let info = checked(info)?;
                 show.send_modify(|v| (v.phase, v.info) = (Phase::Asking, Some(info)))
             }
-            News::Message(_) | News::Line(_) => (),
+            News::Message(_) | News::Line(..) => (),
             News::Over(why) => return Ok(why),
         }
     };
@@ -273,6 +283,7 @@ async fn run<C: Cards>(
         ping.clone(),
     )));
     show.send_modify(|v| {
+        v.manages_links = managed;
         v.phase = Phase::Playing;
         v.info = Some(info);
         v.until = Some(until);
@@ -284,6 +295,9 @@ async fn run<C: Cards>(
         orders,
         invited: HashMap::new(),
         next: 1,
+        open: BTreeMap::new(),
+        pending: None,
+        managed,
         seen: vec![],
         inside: BTreeMap::new(),
         removed: vec![],
@@ -302,7 +316,23 @@ async fn run<C: Cards>(
             r = &mut tunnel.0 => return Err(r.unwrap_or_else(|e| e.into())),
             n = wire.news.recv() => match n.context("Server nicht erreichbar")? {
                 News::Over(why) => return Ok(why),
-                News::Line(on) => show.send_modify(|v| v.online = on),
+                News::Line(on,supported) => {
+                    if on && host {
+                        table.managed = supported;
+                        table.pending = None;
+                        if supported {
+                            table.manage(LinkAction::List {}, &wire.say).await?;
+                        }
+                    }
+                    show.send_modify(|v| {
+                        v.online = on;
+                        v.pending = table.pending.is_some();
+                        v.link = None;
+                    });
+                }
+                News::Message(ToDevice::Links { open }) if host && table.managed => {
+                    table.confirm_links(open, until)?;
+                }
                 News::Message(ToDevice::Seat { place, .. }) => {
                     let same = |a: &Place, b: &Place| {
                         (a.seat, a.first, &a.host_key) == (b.seat, b.first, &b.host_key)
@@ -320,6 +350,28 @@ async fn run<C: Cards>(
                     return Ok("Die Zeit der Runde ist um".into())
                 }
             }
+        }
+        if host {
+            table.open.retain(|_, end| *end > Instant::now());
+            if table
+                .pending
+                .is_some_and(|at| at.elapsed() >= Duration::from_secs(5))
+                && show.borrow().online
+            {
+                table.manage(LinkAction::List {}, &wire.say).await?;
+            }
+            show.send_modify(|v| {
+                v.pending = table.pending.is_some();
+                v.manages_links = table.managed;
+                v.open_links = table.open.len();
+                let last = table.next - 1;
+                v.link_until = table.open.get(&last).copied();
+                v.link = if v.pending || !v.online || v.link_until.is_none() {
+                    None
+                } else {
+                    table.invited.get(&last).map(Invitation::show)
+                };
+            });
         }
         let n = numbers.lock().unwrap().clone();
         stats.follow(&n, Instant::now());
@@ -429,6 +481,9 @@ struct Table {
     /// The invitations of this round by number.
     invited: HashMap<u32, Invitation>,
     next: u32,
+    managed: bool,
+    open: BTreeMap<u32, Instant>,
+    pending: Option<Instant>,
     seen: Vec<Seated>,
     /// Let in by the person here.
     inside: BTreeMap<u8, Secret>,
@@ -436,23 +491,64 @@ struct Table {
     removed: Vec<Secret>,
 }
 impl Table {
+    fn confirm_links(&mut self, open: Vec<(u32, u64)>, until: Instant) -> Result<()> {
+        ensure!(open.len() <= MAX_LINKS, "Unerwartete Antwort des Servers");
+        let sent = self.pending.take().unwrap_or_else(Instant::now);
+        self.open = open
+            .into_iter()
+            .filter(|(n, _)| self.invited.contains_key(n))
+            .map(|(n, ms)| (n, until.min(sent + Duration::from_millis(ms.min(3600000)))))
+            .collect();
+        // An already seated guest still needs its invitation for approval.
+        self.invited.retain(|number, _| {
+            self.open.contains_key(number) || self.seen.iter().any(|g| g.number == *number)
+        });
+        Ok(())
+    }
+
+    async fn manage(&mut self, action: LinkAction, say: &mpsc::Sender<ToServer>) -> Result<()> {
+        self.pending = Some(Instant::now());
+        say.send(ToServer::Manage { action }).await?;
+        Ok(())
+    }
     async fn act(
         &mut self,
         a: Do,
         say: &mpsc::Sender<ToServer>,
         show: &watch::Sender<View>,
     ) -> Result<()> {
+        if matches!(a, Do::Invite | Do::RevokeLinks)
+            && (self.pending.is_some() || !show.borrow().online)
+        {
+            return Ok(());
+        }
         match a {
+            Do::RevokeLinks => {
+                if self.managed {
+                    self.manage(LinkAction::RevokeAll {}, say).await?;
+                }
+            }
             Do::Invite => {
+                if self.open.len() >= MAX_LINKS {
+                    return Ok(());
+                }
                 let i = Invitation {
                     server: self.server.clone(),
                     secret: Secret(random()?),
                 };
                 let (claim, number) = (i.claim(), self.next);
                 self.next += 1;
-                show.send_modify(|v| v.link = Some(i.show()));
+
                 self.invited.insert(number, i);
-                say.send(ToServer::Invite { claim, number }).await?;
+                if self.managed {
+                    self.manage(LinkAction::Create { claim, number }, say)
+                        .await?;
+                } else {
+                    let end = Instant::now() + Duration::from_secs(3600);
+                    self.open
+                        .insert(number, show.borrow().until.unwrap_or(end).min(end));
+                    say.send(ToServer::Invite { claim, number }).await?;
+                }
             }
             Do::Approve(seat) => {
                 let g = self.seen.iter().find(|g| g.seat == seat && !g.approved);
@@ -489,6 +585,7 @@ impl Table {
     async fn renew(&mut self, guests: Vec<Seated>, say: &mpsc::Sender<ToServer>) -> Result<()> {
         let mut seen: Vec<Seated> = vec![];
         for g in guests {
+            self.open.remove(&g.number);
             let seat = g.seat;
             let sound = (1..SEATS).contains(&seat)
                 && plain(&g.name).is_some()

@@ -69,6 +69,10 @@ pub struct Seated {
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 // Braces, because serde lets extra fields pass for variants without.
 pub enum ToServer {
+    /// Negotiated on upgrade so older servers still accept the original Invite.
+    Manage {
+        action: LinkAction,
+    },
     Open {
         /// The word that lets somebody host on this server.
         access: String,
@@ -109,6 +113,10 @@ pub enum ToServer {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ToDevice {
+    /// Host only. Outstanding numbers and milliseconds left, never the secret.
+    Links {
+        open: Vec<(u32, u64)>,
+    },
     /// For whoever has just looked, and for a guest who waits.
     About {
         info: Info,
@@ -173,4 +181,14 @@ fn ports_are_few_and_different() {
     assert!(!sound_openings(
         &(1..=9).map(|n| o(Tcp, n)).collect::<Vec<_>>()
     ));
+}
+
+pub const MAX_LINKS: usize = 16;
+pub const LINK_HEADER: &str = "x-wyrmlink-invitations";
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+pub enum LinkAction {
+    Create { claim: Secret, number: u32 },
+    RevokeAll {},
+    List {},
 }

@@ -16,11 +16,11 @@ use wyrmlink_core::round::{ALIVE, LARGEST, LEASE, ToDevice, ToServer};
 pub(crate) enum News {
     Message(ToDevice),
     /// The line is there or not.
-    Line(bool),
+    Line(bool, bool),
     /// For good.
     Over(String),
 }
-pub(crate) struct Socket(WebSocketStream<MaybeTlsStream<TcpStream>>);
+pub(crate) struct Socket(WebSocketStream<MaybeTlsStream<TcpStream>>, pub bool);
 /// The text comes from outside and is shown to people.
 fn short(s: &str) -> String {
     s.chars().filter(|c| !c.is_control()).take(120).collect()
@@ -38,12 +38,18 @@ impl Socket {
         c.max_message_size = Some(LARGEST);
         c.max_frame_size = Some(LARGEST);
         let go = connect_async_with_config(url, Some(c), true);
-        let (socket, _) = timeout(Duration::from_secs(10), go)
+        let (socket, response) = timeout(Duration::from_secs(10), go)
             .await
             .ok()
             .and_then(Result::ok)
             .context("Server nicht erreichbar")?;
-        Ok(Self(socket))
+        Ok(Self(
+            socket,
+            response
+                .headers()
+                .get(wyrmlink_core::round::LINK_HEADER)
+                .is_some_and(|v| v == "1"),
+        ))
     }
     pub async fn say(&mut self, m: &ToServer) -> Result<()> {
         let text = serde_json::to_string(m)?;
@@ -136,7 +142,7 @@ async fn keep(
             continue;
         }
         let pass = pass.as_ref().context("Verbindung zum Server verloren")?;
-        tell.send(News::Line(false)).await?;
+        tell.send(News::Line(false, false)).await?;
         // Orders meant for the old line are repeated with the next table.
         socket = loop {
             let left = LEASE.saturating_sub(heard.elapsed());
@@ -156,6 +162,6 @@ async fn keep(
             }
         };
         alive.reset();
-        tell.send(News::Line(true)).await?;
+        tell.send(News::Line(true, socket.1)).await?;
     }
 }

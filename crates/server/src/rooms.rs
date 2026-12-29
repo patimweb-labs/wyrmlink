@@ -17,7 +17,7 @@ const SOURCES: usize = 10_000;
 const WORD: &str = "Das Kennwort des Servers stimmt nicht";
 const ROOMS: usize = 50;
 const ROOMS_PER_SOURCE: usize = 3;
-const INVITES: usize = 16;
+use wyrmlink_core::round::{LinkAction, MAX_LINKS as INVITES};
 pub const UNKNOWN: &str = "Einladung ungültig oder abgelaufen";
 const TOO_MANY: &str = "Zu viele Versuche, bitte eine Minute warten";
 const NOT_NOW: &str = "Gerade nicht möglich";
@@ -377,6 +377,34 @@ impl Rooms {
     fn current(&mut self, s: Sitting) -> Option<&mut Room> {
         let r = self.rooms.get_mut(&s.room)?;
         (r.members.get(&s.seat)?.line == s.line).then_some(r)
+    }
+    pub fn manage(
+        &mut self,
+        s: Sitting,
+        action: LinkAction,
+        now: Instant,
+    ) -> Result<(), &'static str> {
+        let life = self.settings.invite;
+        let r = self.current(s).filter(|_| s.seat == HOST).ok_or(ODD)?;
+        r.invites.retain(|_, (_, end)| now < *end);
+        match action {
+            LinkAction::List {} => (),
+            LinkAction::RevokeAll {} => r.invites.clear(),
+            LinkAction::Create { claim, number } => {
+                if r.invites.len() < INVITES && !r.invites.values().any(|(n, _)| *n == number) {
+                    r.invites
+                        .entry(hash(&claim.0))
+                        .or_insert((number, (now + life).min(r.until)));
+                }
+            }
+        }
+        let open = r
+            .invites
+            .values()
+            .map(|(n, end)| (*n, end.saturating_duration_since(now).as_millis() as u64))
+            .collect();
+        r.say(HOST, ToDevice::Links { open });
+        Ok(())
     }
     pub fn invite(
         &mut self,

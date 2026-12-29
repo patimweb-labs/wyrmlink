@@ -20,6 +20,14 @@ Ein privates Netz für den Spieleabend. Einer startet das Spiel, die anderen spi
 
 Windows und macOS fragen beim ersten Mal nach, weil die Pakete dort nicht angemeldet sind. Die Prüfsummen stehen beim [Release](https://github.com/patimweb-labs/wyrmlink/releases/latest). Du brauchst außerdem einen [eigenen Server](#eigener-server).
 
+## Einladungen im Blick behalten
+
+Mit dem aktuellen Server zeigt die App die Zahl der offenen Links und die Restzeit des neuesten Links. Erst nach der Bestätigung durch den Server kannst du ihn kopieren. Sobald ihn jemand einlöst, verschwindet er aus der Kopierfunktion. Pro Runde können bis zu 16 Einladungen gleichzeitig offen sein.
+
+**Alle offenen Links sperren** macht sämtliche noch unbenutzten Links der Runde ungültig. Wer schon wartet, muss weiterhin einzeln zugelassen oder abgelehnt werden. Wer bereits mitspielt, bleibt verbunden. Ein neuer Link lässt ältere Einladungen gültig.
+
+Bei einer Unterbrechung pausiert die Linkverwaltung. Nach dem Wiederverbinden fragt der Client die offenen Einladungen erneut ab. Ältere Server unterstützen nur die bisherige Einladungsfunktion. Für die Verwaltung muss der Reverse Proxy den Antwortheader `X-WyrmLink-Invitations` beim WebSocket-Upgrade durchlassen.
+
 ## So läuft ein Spieleabend
 
 1. **Runde erstellen:** Spiel wählen, starten, Link kopieren. Jeder Link gilt für einen Freund und eine Stunde.
@@ -59,7 +67,7 @@ cp .env.example .env   # Kennwort eintragen
 docker compose up -d --build
 ```
 
-Mit dem Kennwort eröffnen Gastgeber Runden, Gäste brauchen nur ihren Link. Bis zur unabhängigen Prüfung bitte nur für Leute, denen du vertraust.
+Mit dem Kennwort eröffnen Gastgeber Runden, Gäste brauchen nur ihren Link. Nach einem Neustart oder einem Wechsel des Servers gibst du das Kennwort erneut ein. Die App entfernt das alte Kennwort beim Laden einer gültigen Einstellungsdatei, sofern diese beschreibbar ist. Bis zur unabhängigen Prüfung bitte nur für Leute, denen du vertraust.
 
 ## Selbst bauen
 

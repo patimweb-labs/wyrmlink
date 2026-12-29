@@ -115,12 +115,18 @@ async fn connect(
     let Some(counted) = Counted::take(&s, ip) else {
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     };
-    up.max_message_size(LARGEST)
+    let mut response = up
+        .max_message_size(LARGEST)
         .max_frame_size(LARGEST)
         .on_upgrade(move |socket| async move {
             let _counted = counted;
             serve(&s, ip, socket).await
-        })
+        });
+    response.headers_mut().insert(
+        wyrmlink_core::round::LINK_HEADER,
+        header::HeaderValue::from_static("1"),
+    );
+    response
 }
 /// Counts open connections, whatever way they end.
 struct Counted(Arc<Shared>, IpAddr);
@@ -277,6 +283,7 @@ impl Shared {
         let (mut r, now) = (self.rooms.lock().unwrap(), Instant::now());
         match m {
             ToServer::Alive {} => Ok(()),
+            ToServer::Manage { action } => r.manage(at, action, now),
             ToServer::Invite { claim, number } => r.invite(at, &claim, number, now),
             ToServer::Approve { seat, key } => r.approve(at, seat, &key, now),
             ToServer::Remove { seat } => r.remove(at, seat),
