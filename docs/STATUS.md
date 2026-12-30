@@ -1,6 +1,10 @@
 # Stand
 
-Stand 29.12.2026, Version 0.3.0. Das erste Release dient dem Ausprobieren, nichts davon ist unabhängig geprüft.
+Stand 30.12.2026, Version 0.3.1. Das erste Release dient dem Ausprobieren, nichts davon ist unabhängig geprüft.
+
+## 0.3.1
+
+Schließt die Schwachstelle RUSTSEC-2026-0740 in der Bibliothek zbus (Linux). Verhalten und Protokoll sind wie in 0.3.0.
 
 ## Sicherheit in 0.3.0
 
