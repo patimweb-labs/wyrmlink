@@ -6,6 +6,7 @@ services:
       args:
         JOBS: "${WYRMLINK_BAU_JOBS:-2}"
     image: wyrmlink-server:local
+    container_name: wyrmlink
     init: true
     restart: unless-stopped
     environment:
